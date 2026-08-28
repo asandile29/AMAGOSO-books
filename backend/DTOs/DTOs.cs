@@ -3,7 +3,54 @@ namespace AmagosoDL.Api.DTOs;
 // Auth
 public record LoginRequest(string Email, string Password);
 public record RegisterRequest(string Name, string Email, string Password, string Role, string? Institution);
-public record AuthResponse(string UserId, string Name, string Email, string Role, string Token);
+public record AuthResponse(
+    string UserId,
+    string Name,
+    string Email,
+    string Role,
+    string Token,
+    string? OrganisationId = null,
+    string? OrganisationName = null
+);
+
+public record CurrentUserDto(
+    string UserId,
+    string Name,
+    string Email,
+    string Role,
+    string? OrganisationId,
+    string? OrganisationName
+);
+
+public record CreateLibraryUserRequest(
+    string FirstName,
+    string LastName,
+    string Email,
+    string Username,
+    string? TemporaryPassword,
+    bool GeneratePassword,
+    string? ReferenceNumber,
+    string? PhoneNumber,
+    string Role
+);
+
+public record LibraryUserDto(
+    string UserId,
+    string FirstName,
+    string LastName,
+    string Email,
+    string Username,
+    string Role,
+    string Status,
+    string? ReferenceNumber,
+    string? PhoneNumber,
+    string CreatedAtUtc
+);
+
+public record CreatedLibraryUserResponse(
+    LibraryUserDto User,
+    string TemporaryPassword
+);
 
 // Books
 public record BookDto(

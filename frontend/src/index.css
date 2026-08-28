@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -12,7 +14,7 @@
   }
 
   body {
-    @apply bg-white text-charcoal font-sans;
+    @apply bg-brown-ivory text-charcoal font-sans;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -24,11 +26,11 @@
 
 @layer components {
   .btn-primary {
-    @apply bg-gold text-charcoal font-sans font-semibold px-6 py-3 rounded-lg hover:bg-gold-600 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0;
+    @apply bg-brown-dark text-brown-warm font-sans font-semibold px-6 py-3 rounded-lg hover:bg-brown-rich transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0;
   }
 
   .btn-secondary {
-    @apply bg-transparent text-gold border-2 border-gold font-sans font-semibold px-6 py-3 rounded-lg hover:bg-gold hover:text-charcoal transition-all duration-200;
+    @apply bg-transparent text-brown-dark border-2 border-brown-dark font-sans font-semibold px-6 py-3 rounded-lg hover:bg-brown-dark hover:text-brown-warm transition-all duration-200;
   }
 
   .btn-ghost {
@@ -36,7 +38,7 @@
   }
 
   .card {
-    @apply bg-white rounded-xl border border-charcoal-100 shadow-sm hover:shadow-md transition-all duration-300;
+    @apply bg-brown-warm rounded-xl border border-brown-border shadow-sm hover:shadow-md transition-all duration-300;
   }
 
   .section-title {

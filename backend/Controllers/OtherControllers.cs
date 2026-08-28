@@ -1,3 +1,6 @@
+using System.Security.Claims;
+using AmagosoDL.Api.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using AmagosoDL.Api.DTOs;
 using AmagosoDL.Api.Services;
@@ -78,11 +81,55 @@ public class AuthorsController : ControllerBase
 [Produces("application/json")]
 public class UsersController : ControllerBase
 {
-    // Future: inject IUserService, add JWT auth
-    [HttpGet("me")]
-    public IActionResult GetProfile()
+    private readonly IUserAccountService _users;
+
+    public UsersController(IUserAccountService users)
     {
-        // TODO: extract user from JWT token
-        return Ok(new { message = "Auth not yet implemented. Use mock auth from frontend." });
+        _users = users;
+    }
+
+    [Authorize]
+    [HttpGet("me")]
+    public async Task<ActionResult<ApiResponse<CurrentUserDto>>> GetProfile()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized(new ApiResponse<CurrentUserDto>(false, "Invalid token", null));
+        }
+
+        var profile = await _users.GetCurrentUserAsync(userId);
+        if (profile is null)
+        {
+            return NotFound(new ApiResponse<CurrentUserDto>(false, "User not found", null));
+        }
+
+        return Ok(new ApiResponse<CurrentUserDto>(true, null, profile));
+    }
+
+    [Authorize(Roles = UserRoles.SuperAdmin + "," + UserRoles.LibraryAdmin)]
+    [HttpGet]
+    public async Task<ActionResult<ApiResponse<List<LibraryUserDto>>>> GetUsers()
+    {
+        var role = User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
+        var orgId = User.FindFirstValue("org_id");
+        var users = await _users.GetTenantUsersAsync(role, orgId);
+        return Ok(new ApiResponse<List<LibraryUserDto>>(true, null, users));
+    }
+
+    [Authorize(Roles = UserRoles.SuperAdmin + "," + UserRoles.LibraryAdmin)]
+    [HttpPost]
+    public async Task<ActionResult<ApiResponse<CreatedLibraryUserResponse>>> CreateUser([FromBody] CreateLibraryUserRequest req)
+    {
+        var role = User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
+        var orgId = User.FindFirstValue("org_id");
+        var created = await _users.CreateTenantUserAsync(req, role, orgId);
+
+        if (created is null)
+        {
+            return BadRequest(new ApiResponse<CreatedLibraryUserResponse>(false, "Unable to create user. Validate payload and role permissions.", null));
+        }
+
+        return Ok(new ApiResponse<CreatedLibraryUserResponse>(true, "User created", created));
     }
 }

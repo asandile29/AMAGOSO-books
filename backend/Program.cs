@@ -1,5 +1,13 @@
+using System.Text;
+using AmagosoDL.Api.Data;
 using AmagosoDL.Api.Repositories;
+using AmagosoDL.Api.Security;
 using AmagosoDL.Api.Services;
+using AmagosoDL.Api.Models;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +24,34 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=amagoso.db"));
+
+builder.Services.AddScoped<IJwtTokenFactory, JwtTokenFactory>();
+builder.Services.AddScoped<IPasswordHasher<AccountUser>, PasswordHasher<AccountUser>>();
+
+var jwtKey = builder.Configuration["Jwt:Key"] ?? throw new InvalidOperationException("Missing Jwt:Key setting.");
+var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "amagoso.co.za";
+var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "amagoso-users";
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateIssuerSigningKey = true,
+            ValidateLifetime = true,
+            ValidIssuer = jwtIssuer,
+            ValidAudience = jwtAudience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            ClockSkew = TimeSpan.FromMinutes(1)
+        };
+    });
+
+builder.Services.AddAuthorization();
+
 // CORS - allow frontend dev server
 builder.Services.AddCors(options =>
 {
@@ -30,13 +66,13 @@ builder.Services.AddCors(options =>
 
 // Dependency Injection - Repositories (in-memory, swap to MongoDB later)
 builder.Services.AddSingleton<IBookRepository, InMemoryBookRepository>();
-builder.Services.AddSingleton<IUserRepository, InMemoryUserRepository>();
 builder.Services.AddSingleton<ILibraryRepository, InMemoryLibraryRepository>();
 builder.Services.AddSingleton<IAuthorRepository, InMemoryAuthorRepository>();
 
 // Services
 builder.Services.AddScoped<IBookService, BookService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IUserAccountService, UserAccountService>();
 builder.Services.AddScoped<ILibraryService, LibraryService>();
 builder.Services.AddScoped<IAuthorService, AuthorService>();
 
@@ -61,7 +97,15 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseCors("AmagosoCors");
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AccountUser>>();
+    await DatabaseSeeder.SeedAsync(db, hasher);
+}
 
 app.Run();

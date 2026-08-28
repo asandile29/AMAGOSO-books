@@ -72,6 +72,9 @@ export interface User {
   name: string
   email: string
   role: UserRole
+  token?: string
+  organisationId?: string
+  organisationName?: string
   institution?: string
   avatar?: string
   joinedAt: string

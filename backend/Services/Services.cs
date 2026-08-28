@@ -11,12 +11,6 @@ public interface IBookService
     Task<List<BookSummaryDto>> GetFeaturedBooksAsync();
 }
 
-public interface IAuthService
-{
-    Task<AuthResponse?> LoginAsync(LoginRequest req);
-    Task<AuthResponse?> RegisterAsync(RegisterRequest req);
-}
-
 public interface ILibraryService
 {
     Task<List<LibraryDto>> GetAllAsync();
@@ -75,36 +69,6 @@ public class BookService : IBookService
     private static BookDto ToDto(Book b) =>
         new(b.Id, b.Title, b.Author, b.Language, b.Genre, b.Description, b.CoverColor,
             b.PublicationYear, b.Pages, b.Rating, b.RatingCount, b.Featured, b.Isbn, b.Publisher, b.Tags);
-}
-
-public class AuthService : IAuthService
-{
-    private readonly IUserRepository _repo;
-    public AuthService(IUserRepository repo) => _repo = repo;
-
-    public async Task<AuthResponse?> LoginAsync(LoginRequest req)
-    {
-        var user = await _repo.GetByEmailAsync(req.Email);
-        // Demo: accept any password with length >= 4
-        if (user is null || req.Password.Length < 4) return null;
-        return new AuthResponse(user.Id, user.Name, user.Email, user.Role, $"mock-token-{user.Id}");
-    }
-
-    public async Task<AuthResponse?> RegisterAsync(RegisterRequest req)
-    {
-        var existing = await _repo.GetByEmailAsync(req.Email);
-        if (existing is not null) return null;
-
-        var user = new User
-        {
-            Name = req.Name,
-            Email = req.Email,
-            Role = req.Role,
-            Institution = req.Institution,
-        };
-        var created = await _repo.CreateAsync(user);
-        return new AuthResponse(created.Id, created.Name, created.Email, created.Role, $"mock-token-{created.Id}");
-    }
 }
 
 public class LibraryService : ILibraryService
