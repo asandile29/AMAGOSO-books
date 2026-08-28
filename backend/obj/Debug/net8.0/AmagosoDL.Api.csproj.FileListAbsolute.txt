@@ -137,3 +137,4 @@ C:\Users\asqnt\OneDrive\Desktop\AMAGOSO-books\backend\obj\Debug\net8.0\refint\Am
 C:\Users\asqnt\OneDrive\Desktop\AMAGOSO-books\backend\obj\Debug\net8.0\AmagosoDL.Api.pdb
 C:\Users\asqnt\OneDrive\Desktop\AMAGOSO-books\backend\obj\Debug\net8.0\AmagosoDL.Api.genruntimeconfig.cache
 C:\Users\asqnt\OneDrive\Desktop\AMAGOSO-books\backend\obj\Debug\net8.0\ref\AmagosoDL.Api.dll
+C:\Users\asqnt\OneDrive\Desktop\AMAGOSO-books\backend\bin\Debug\net8.0\package-lock.json

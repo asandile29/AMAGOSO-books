@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("AmagosoDL.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+10d8a39a87839c7b4900ee55e9ccfb4b7f93ce21")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+4f307e8e7ecd0a68b81742c7d75192388947ea04")]
 [assembly: System.Reflection.AssemblyProductAttribute("AmagosoDL.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("AmagosoDL.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
