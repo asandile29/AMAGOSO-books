@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { BarChart2, Users, BookOpen, Building2, ShieldCheck, DollarSign, TrendingUp, Globe, Menu, Settings, Bell } from 'lucide-react'
+import { BarChart2, Users, BookOpen, Building2, ScrollText, DollarSign, TrendingUp, Globe, Menu, Settings, Bell, Languages, LayoutGrid, LifeBuoy, ReceiptText } from 'lucide-react'
 import { useAuthStore } from '../store/authStore'
 import { useBooksStore } from '../store/booksStore'
 import { LIBRARIES } from '../data/seed'
@@ -9,13 +9,20 @@ import DashboardSidebar from '../components/dashboard/DashboardSidebar'
 import StatCard from '../components/dashboard/StatCard'
 
 const NAV = [
-  { icon: BarChart2, label: 'Platform Overview', path: '/dashboard/admin' },
-  { icon: Users, label: 'User Management', path: '/dashboard/admin/users' },
-  { icon: Building2, label: 'Library Management', path: '/dashboard/admin/libraries' },
-  { icon: BookOpen, label: 'Content Moderation', path: '/dashboard/admin/content' },
-  { icon: DollarSign, label: 'Revenue', path: '/dashboard/admin/revenue' },
-  { icon: Globe, label: 'Analytics', path: '/dashboard/admin/analytics' },
-  { icon: ShieldCheck, label: 'System Health', path: '/dashboard/admin/system' },
+  { icon: BarChart2, label: 'Dashboard', path: '/dashboard/admin' },
+  { icon: Building2, label: 'Libraries', path: '/dashboard/admin/libraries' },
+  { icon: Users, label: 'Users', path: '/dashboard/admin/users' },
+  { icon: BookOpen, label: 'Books', path: '/dashboard/admin/books' },
+  { icon: LayoutGrid, label: 'Collections', path: '/dashboard/admin/collections' },
+  { icon: Languages, label: 'Languages', path: '/dashboard/admin/languages' },
+  { icon: ScrollText, label: 'Genres', path: '/dashboard/admin/genres' },
+  { icon: ReceiptText, label: 'Licensing', path: '/dashboard/admin/licensing' },
+  { icon: DollarSign, label: 'Subscriptions', path: '/dashboard/admin/subscriptions' },
+  { icon: Globe, label: 'Payments', path: '/dashboard/admin/payments' },
+  { icon: TrendingUp, label: 'Analytics', path: '/dashboard/admin/analytics' },
+  { icon: LifeBuoy, label: 'Support', path: '/dashboard/admin/support' },
+  { icon: Settings, label: 'Staff', path: '/dashboard/admin/staff' },
+  { icon: Settings, label: 'Audit Logs', path: '/dashboard/admin/audit-logs' },
   { icon: Settings, label: 'Settings', path: '/dashboard/admin/settings' },
 ]
 

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using AmagosoDL.Api.DTOs;
 using AmagosoDL.Api.Services;
 
@@ -13,6 +14,7 @@ public class BooksController : ControllerBase
     public BooksController(IBookService books) => _books = books;
 
     /// <summary>Get paginated book collection with optional filters</summary>
+    [AllowAnonymous]
     [HttpGet]
     public async Task<ActionResult<ApiResponse<PagedResult<BookSummaryDto>>>> GetBooks(
         [FromQuery] int page = 1,
@@ -26,6 +28,7 @@ public class BooksController : ControllerBase
     }
 
     /// <summary>Get featured books for homepage</summary>
+    [AllowAnonymous]
     [HttpGet("featured")]
     public async Task<ActionResult<ApiResponse<List<BookSummaryDto>>>> GetFeatured()
     {
@@ -34,6 +37,7 @@ public class BooksController : ControllerBase
     }
 
     /// <summary>Get single book by ID</summary>
+    [AllowAnonymous]
     [HttpGet("{id}")]
     public async Task<ActionResult<ApiResponse<BookDto>>> GetBook(string id)
     {
@@ -43,6 +47,7 @@ public class BooksController : ControllerBase
     }
 
     /// <summary>Search books</summary>
+    [AllowAnonymous]
     [HttpGet("search")]
     public async Task<ActionResult<ApiResponse<PagedResult<BookSummaryDto>>>> Search([FromQuery] string q)
     {

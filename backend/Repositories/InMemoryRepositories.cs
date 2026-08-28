@@ -97,18 +97,3 @@ public class InMemoryLibraryRepository : ILibraryRepository
         return Task.FromResult(library);
     }
 }
-
-public class InMemoryAuthorRepository : IAuthorRepository
-{
-    private readonly List<Author> _authors = SeedData.Authors;
-
-    public Task<List<Author>> GetAllAsync() => Task.FromResult(_authors.ToList());
-    public Task<Author?> GetByIdAsync(string id) => Task.FromResult(_authors.FirstOrDefault(a => a.Id == id));
-
-    public Task<Author> CreateAsync(Author author)
-    {
-        author.Id = $"a{_authors.Count + 1:D3}";
-        _authors.Add(author);
-        return Task.FromResult(author);
-    }
-}

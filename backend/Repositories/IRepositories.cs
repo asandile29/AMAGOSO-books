@@ -31,10 +31,3 @@ public interface ILibraryRepository
     Task<Library?> GetByIdAsync(string id);
     Task<Library> CreateAsync(Library library);
 }
-
-public interface IAuthorRepository
-{
-    Task<List<Author>> GetAllAsync();
-    Task<Author?> GetByIdAsync(string id);
-    Task<Author> CreateAsync(Author author);
-}

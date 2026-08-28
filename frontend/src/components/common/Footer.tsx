@@ -36,8 +36,9 @@ export default function Footer() {
               {[
                 { label: 'Browse Books', path: '/browse' },
                 { label: 'Language Collections', path: '/languages' },
-                { label: 'Partner Libraries', path: '/libraries' },
-                { label: 'Author Submissions', path: '/authors' },
+                { label: 'Genres', path: '/genres' },
+                { label: 'For Libraries', path: '/libraries' },
+                { label: 'Pricing', path: '/pricing' },
                 { label: 'About AMAGOSO', path: '/about' },
               ].map((l) => (
                 <li key={l.path}>

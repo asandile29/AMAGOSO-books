@@ -37,7 +37,7 @@ export default {
           dark: '#3B2418',
           rich: '#5A3825',
           terracotta: '#9A5A3A',
-          ivory: '#F7F3EA',
+          ivory: '#FFFFFF',
           warm: '#FFFDF8',
           border: '#E5DED5',
         },

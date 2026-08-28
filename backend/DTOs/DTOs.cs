@@ -65,10 +65,6 @@ public record BookSummaryDto(
     string Genre, double Rating, bool Featured, string CoverColor
 );
 
-// Authors
-public record AuthorDto(string Id, string Name, string Bio, string Location, List<string> Languages, int BookCount);
-public record ManuscriptSubmissionRequest(string AuthorName, string Email, string Title, string Language, string Genre, string Synopsis);
-
 // Libraries
 public record LibraryDto(string Id, string Name, string Location, string Province, string Type, int MemberCount, string PartnerSince);
 

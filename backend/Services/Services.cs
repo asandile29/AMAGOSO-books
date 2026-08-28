@@ -16,12 +16,6 @@ public interface ILibraryService
     Task<List<LibraryDto>> GetAllAsync();
 }
 
-public interface IAuthorService
-{
-    Task<List<AuthorDto>> GetAllAsync();
-    Task<bool> SubmitManuscriptAsync(ManuscriptSubmissionRequest req);
-}
-
 // --- Implementations ---
 
 public class BookService : IBookService
@@ -80,34 +74,5 @@ public class LibraryService : ILibraryService
     {
         var libs = await _repo.GetAllAsync();
         return libs.Select(l => new LibraryDto(l.Id, l.Name, l.Location, l.Province, l.Type, l.MemberCount, l.PartnerSince)).ToList();
-    }
-}
-
-public class AuthorService : IAuthorService
-{
-    private readonly IAuthorRepository _repo;
-    private readonly List<ManuscriptSubmission> _submissions = new();
-
-    public AuthorService(IAuthorRepository repo) => _repo = repo;
-
-    public async Task<List<AuthorDto>> GetAllAsync()
-    {
-        var authors = await _repo.GetAllAsync();
-        return authors.Select(a => new AuthorDto(a.Id, a.Name, a.Bio, a.Location, a.Languages, a.BookCount)).ToList();
-    }
-
-    public Task<bool> SubmitManuscriptAsync(ManuscriptSubmissionRequest req)
-    {
-        _submissions.Add(new ManuscriptSubmission
-        {
-            AuthorName = req.AuthorName,
-            Email = req.Email,
-            Title = req.Title,
-            Language = req.Language,
-            Genre = req.Genre,
-            Synopsis = req.Synopsis,
-        });
-        // Future: send confirmation email, store in MongoDB
-        return Task.FromResult(true);
     }
 }

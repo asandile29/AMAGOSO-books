@@ -67,14 +67,12 @@ builder.Services.AddCors(options =>
 // Dependency Injection - Repositories (in-memory, swap to MongoDB later)
 builder.Services.AddSingleton<IBookRepository, InMemoryBookRepository>();
 builder.Services.AddSingleton<ILibraryRepository, InMemoryLibraryRepository>();
-builder.Services.AddSingleton<IAuthorRepository, InMemoryAuthorRepository>();
 
 // Services
 builder.Services.AddScoped<IBookService, BookService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserAccountService, UserAccountService>();
 builder.Services.AddScoped<ILibraryService, LibraryService>();
-builder.Services.AddScoped<IAuthorService, AuthorService>();
 
 // Future: MongoDB
 // builder.Services.Configure<MongoDbSettings>(builder.Configuration.GetSection("MongoDb"));

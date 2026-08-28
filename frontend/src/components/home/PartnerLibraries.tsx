@@ -12,11 +12,11 @@ const TYPE_COLORS: Record<string, string> = {
 
 export default function PartnerLibraries() {
   return (
-    <section className="py-20 bg-charcoal-50">
+    <section className="py-20 bg-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-12">
           <motion.p initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }}
-            className="text-gold font-sans font-semibold text-sm tracking-widest uppercase mb-2">
+            className="text-brown-terracotta font-sans font-semibold text-sm tracking-widest uppercase mb-2">
             Trusted Partners
           </motion.p>
           <motion.h2 initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
@@ -37,11 +37,11 @@ export default function PartnerLibraries() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.08 }}
-              className="bg-white rounded-xl border border-charcoal-100 p-5 hover:shadow-md hover:border-gold/30 transition-all"
+              className="bg-white rounded-2xl border border-brown-border p-5 hover:shadow-lg hover:border-brown-dark/25 transition-all"
             >
               <div className="flex items-start justify-between mb-3">
-                <div className="w-9 h-9 bg-charcoal rounded-lg flex items-center justify-center">
-                  <Building2 size={17} className="text-gold" />
+                <div className="w-9 h-9 bg-brown-dark rounded-lg flex items-center justify-center shadow-sm">
+                  <Building2 size={17} className="text-white" />
                 </div>
                 <span className={`text-xs font-sans font-semibold px-2 py-0.5 rounded-full ${TYPE_COLORS[lib.type]}`}>
                   {lib.type}
@@ -54,7 +54,7 @@ export default function PartnerLibraries() {
               <div className="flex items-center gap-1 text-xs text-charcoal-400 font-sans mb-3">
                 <Users size={11} /> {lib.memberCount.toLocaleString()} members
               </div>
-              <div className="text-xs text-gold font-sans font-semibold">Partner since {lib.partnerSince}</div>
+              <div className="text-xs text-brown-rich font-sans font-semibold">Partner since {lib.partnerSince}</div>
             </motion.div>
           ))}
         </div>

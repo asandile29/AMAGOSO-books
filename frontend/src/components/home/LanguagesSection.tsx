@@ -8,7 +8,7 @@ export default function LanguagesSection() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-12">
           <motion.p initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }}
-            className="text-gold font-sans font-semibold text-sm tracking-widest uppercase mb-2">
+            className="text-brown-terracotta font-sans font-semibold text-sm tracking-widest uppercase mb-2">
             11 Official Languages
           </motion.p>
           <motion.h2 initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
@@ -32,16 +32,16 @@ export default function LanguagesSection() {
               whileHover={{ y: -3 }}
             >
               <Link to={`/languages?lang=${lang.name}`}
-                className="block p-5 bg-white rounded-xl border border-charcoal-100 hover:border-gold/50 hover:shadow-md transition-all group">
+                className="block p-5 bg-white rounded-2xl border border-brown-border hover:border-brown-dark/25 hover:shadow-lg transition-all group">
                 <div className="flex items-center gap-3 mb-3">
                   <div className="w-3 h-3 rounded-full" style={{ backgroundColor: lang.color }} />
-                  <h3 className="font-display font-semibold text-charcoal group-hover:text-gold-700 transition-colors">{lang.name}</h3>
+                  <h3 className="font-display font-semibold text-charcoal group-hover:text-brown-dark transition-colors">{lang.name}</h3>
                 </div>
                 <p className="text-charcoal-400 text-xs font-sans mb-1">{lang.region}</p>
                 <p className="text-charcoal-500 text-xs font-sans">
                   <span className="font-semibold text-charcoal-600">{lang.speakers}</span> speakers
                 </p>
-                <div className="mt-3 text-gold text-xs font-sans font-semibold group-hover:underline">
+                <div className="mt-3 text-brown-rich text-xs font-sans font-semibold group-hover:underline">
                   Browse collection →
                 </div>
               </Link>

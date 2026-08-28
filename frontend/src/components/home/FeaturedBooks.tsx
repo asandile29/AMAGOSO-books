@@ -22,7 +22,7 @@ export default function FeaturedBooks() {
           <div>
             <motion.p
               initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }}
-              className="text-gold font-sans font-semibold text-sm tracking-widest uppercase mb-2"
+              className="text-brown-terracotta font-sans font-semibold text-sm tracking-widest uppercase mb-2"
             >
               Editorial Selection
             </motion.p>
@@ -34,13 +34,13 @@ export default function FeaturedBooks() {
             </motion.h2>
           </div>
           <div className="flex items-center gap-3">
-            <button onClick={() => scroll('left')} className="w-9 h-9 rounded-full border border-charcoal-200 hover:border-gold hover:bg-gold hover:text-charcoal flex items-center justify-center transition-all text-charcoal-400">
+            <button onClick={() => scroll('left')} className="w-9 h-9 rounded-full border border-brown-border hover:border-brown-dark hover:bg-brown-dark hover:text-white flex items-center justify-center transition-all text-charcoal-500 bg-white">
               <ChevronLeft size={18} />
             </button>
-            <button onClick={() => scroll('right')} className="w-9 h-9 rounded-full border border-charcoal-200 hover:border-gold hover:bg-gold hover:text-charcoal flex items-center justify-center transition-all text-charcoal-400">
+            <button onClick={() => scroll('right')} className="w-9 h-9 rounded-full border border-brown-border hover:border-brown-dark hover:bg-brown-dark hover:text-white flex items-center justify-center transition-all text-charcoal-500 bg-white">
               <ChevronRight size={18} />
             </button>
-            <Link to="/browse" className="hidden md:flex items-center gap-1.5 text-gold text-sm font-sans font-semibold hover:underline">
+            <Link to="/browse" className="hidden md:flex items-center gap-1.5 text-brown-rich text-sm font-sans font-semibold hover:underline">
               View all <ArrowRight size={14} />
             </Link>
           </div>

@@ -8,7 +8,6 @@ import type { UserRole } from '../types'
 const ROLES: { value: UserRole; label: string; desc: string }[] = [
   { value: 'reader', label: 'Reader', desc: 'Browse and read books' },
   { value: 'librarian', label: 'Librarian', desc: 'Manage a library collection' },
-  { value: 'author', label: 'Author', desc: 'Submit manuscripts' },
 ]
 
 export default function RegisterPage() {
@@ -60,7 +59,7 @@ export default function RegisterPage() {
               {/* Role selection */}
               <div>
                 <label className="text-charcoal-600 text-xs font-sans font-semibold block mb-2">I am a...</label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   {ROLES.map((r) => (
                     <button key={r.value} type="button" onClick={() => setRole(r.value)}
                       className={`p-3 rounded-xl border-2 text-center transition-all ${

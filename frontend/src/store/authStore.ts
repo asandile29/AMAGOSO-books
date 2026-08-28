@@ -73,7 +73,6 @@ export const useAuthStore = create<AuthState>()(
             admin: 'SUPER_ADMIN',
             librarian: 'LIBRARY_ADMIN',
             reader: 'INDIVIDUAL_USER',
-            author: 'INDIVIDUAL_USER',
           }
 
           const res = await authApi.register({

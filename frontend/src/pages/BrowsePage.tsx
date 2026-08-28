@@ -21,10 +21,14 @@ export default function BrowsePage() {
 
   useEffect(() => {
     const q = searchParams.get('q') || ''
+    const lang = searchParams.get('lang') as Language | null
+    const genre = searchParams.get('genre') as Genre | null
     if (q) { setLocalQuery(q); setSearchQuery(q) }
+    if (lang && LANGUAGES.includes(lang)) setSelectedLanguage(lang)
+    if (genre && GENRES.includes(genre)) setSelectedGenre(genre)
     const t = setTimeout(() => setIsLoading(false), 500)
     return () => clearTimeout(t)
-  }, [])
+  }, [searchParams, setSearchQuery, setSelectedGenre, setSelectedLanguage])
 
   const filtered = getFilteredBooks()
   const totalPages = Math.ceil(filtered.length / PER_PAGE)
@@ -68,7 +72,7 @@ export default function BrowsePage() {
                 type="text"
                 value={localQuery}
                 onChange={(e) => setLocalQuery(e.target.value)}
-                placeholder="Search by title, author, or keyword..."
+                placeholder="Search books, languages and genres..."
                 className="w-full pl-10 pr-4 py-3 bg-white text-charcoal rounded-l-lg font-sans text-sm focus:outline-none focus:ring-2 focus:ring-gold focus:ring-inset"
               />
             </div>

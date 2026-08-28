@@ -8,8 +8,9 @@ import HomePage from './pages/HomePage'
 import BrowsePage from './pages/BrowsePage'
 import BookDetailsPage from './pages/BookDetailsPage'
 import LanguagesPage from './pages/LanguagesPage'
+import GenresPage from './pages/GenresPage'
 import LibrariesPage from './pages/LibrariesPage'
-import AuthorsPage from './pages/AuthorsPage'
+import PricingPage from './pages/PricingPage'
 import AboutPage from './pages/AboutPage'
 import ContactPage from './pages/ContactPage'
 import LoginPage from './pages/LoginPage'
@@ -38,8 +39,9 @@ function Layout() {
             <Route path="/browse" element={<BrowsePage />} />
             <Route path="/books/:id" element={<BookDetailsPage />} />
             <Route path="/languages" element={<LanguagesPage />} />
+            <Route path="/genres" element={<GenresPage />} />
             <Route path="/libraries" element={<LibrariesPage />} />
-            <Route path="/authors" element={<AuthorsPage />} />
+            <Route path="/pricing" element={<PricingPage />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/contact" element={<ContactPage />} />
 

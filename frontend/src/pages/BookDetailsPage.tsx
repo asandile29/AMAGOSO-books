@@ -2,11 +2,13 @@ import { useParams, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Star, BookOpen, Calendar, Hash, Globe, ArrowLeft, BookMarked, Share2 } from 'lucide-react'
 import { useBooksStore } from '../store/booksStore'
+import { useAuthStore } from '../store/authStore'
 import BookCard from '../components/books/BookCard'
 
 export default function BookDetailsPage() {
   const { id } = useParams<{ id: string }>()
   const { getBookById, books } = useBooksStore()
+  const { isAuthenticated } = useAuthStore()
   const book = getBookById(id || '')
 
   if (!book) {
@@ -61,17 +63,28 @@ export default function BookDetailsPage() {
                 </div>
               </div>
 
-              <div className="mt-6 flex gap-3">
-                <button className="flex-1 btn-primary text-sm py-2.5 flex items-center justify-center gap-2">
-                  <BookOpen size={16} /> Preview Book
-                </button>
-                <button className="w-11 h-11 border border-charcoal-200 hover:border-gold rounded-lg flex items-center justify-center text-charcoal-400 hover:text-gold transition-colors">
-                  <BookMarked size={17} />
-                </button>
-                <button className="w-11 h-11 border border-charcoal-200 hover:border-gold rounded-lg flex items-center justify-center text-charcoal-400 hover:text-gold transition-colors">
-                  <Share2 size={17} />
-                </button>
-              </div>
+              {isAuthenticated ? (
+                <div className="mt-6 flex gap-3">
+                  <button className="flex-1 btn-primary text-sm py-2.5 flex items-center justify-center gap-2">
+                    <BookOpen size={16} /> Read Now
+                  </button>
+                  <button className="w-11 h-11 border border-charcoal-200 hover:border-gold rounded-lg flex items-center justify-center text-charcoal-400 hover:text-gold transition-colors">
+                    <BookMarked size={17} />
+                  </button>
+                  <button className="w-11 h-11 border border-charcoal-200 hover:border-gold rounded-lg flex items-center justify-center text-charcoal-400 hover:text-gold transition-colors">
+                    <Share2 size={17} />
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-6 bg-brown-warm border border-brown-border rounded-xl p-4">
+                  <p className="font-display text-brown-dark text-lg mb-1">Start Reading with Amagoso</p>
+                  <p className="text-charcoal-500 text-sm font-sans mb-4">Create an account or sign in to access this book.</p>
+                  <div className="flex gap-3">
+                    <Link to="/register" className="btn-primary text-sm py-2.5 flex-1 text-center">Create Account</Link>
+                    <Link to="/login" className="btn-secondary text-sm py-2.5 flex-1 text-center">Sign In</Link>
+                  </div>
+                </div>
+              )}
             </motion.div>
           </div>
 
@@ -126,11 +139,11 @@ export default function BookDetailsPage() {
               </div>
 
               <div className="bg-charcoal rounded-xl p-5 border-l-4 border-gold">
-                <p className="text-gold font-sans font-semibold text-sm mb-1">Available via Library Subscription</p>
-                <p className="text-charcoal-400 text-xs font-sans">Access this title through your registered library or institution partner.</p>
-                <a href="mailto:andisomagoso@gmail.com?subject=Library Partnership Demo Request" className="mt-3 inline-block text-xs text-gold font-semibold hover:underline">
-                  Get library access →
-                </a>
+                <p className="text-gold font-sans font-semibold text-sm mb-1">Explore Freely. Unlock Reading Access When Ready.</p>
+                <p className="text-charcoal-400 text-xs font-sans">The catalogue is open to everyone. Personal reading features and full book access require account access.</p>
+                <Link to="/register" className="mt-3 inline-block text-xs text-gold font-semibold hover:underline">
+                  Get access →
+                </Link>
               </div>
             </motion.div>
           </div>

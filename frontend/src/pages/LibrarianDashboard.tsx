@@ -1,27 +1,28 @@
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { BookOpen, Users, BarChart2, Upload, Settings, Menu, TrendingUp, Clock, CheckCircle2, AlertCircle } from 'lucide-react'
+import { Users, BarChart2, Settings, Menu, TrendingUp, Clock, CheckCircle2, AlertCircle, CreditCard, CircleDollarSign, LifeBuoy } from 'lucide-react'
 import { useAuthStore } from '../store/authStore'
 import { useBooksStore } from '../store/booksStore'
 import DashboardSidebar from '../components/dashboard/DashboardSidebar'
 import StatCard from '../components/dashboard/StatCard'
 
 const NAV = [
-  { icon: BarChart2, label: 'Overview', path: '/dashboard/librarian' },
-  { icon: BookOpen, label: 'Manage Books', path: '/dashboard/librarian/books' },
-  { icon: Users, label: 'Manage Readers', path: '/dashboard/librarian/readers' },
-  { icon: Upload, label: 'Upload Content', path: '/dashboard/librarian/upload' },
-  { icon: TrendingUp, label: 'Analytics', path: '/dashboard/librarian/analytics' },
+  { icon: BarChart2, label: 'Dashboard', path: '/dashboard/librarian' },
+  { icon: Users, label: 'Users', path: '/dashboard/librarian/users' },
+  { icon: CreditCard, label: 'Subscription', path: '/dashboard/librarian/subscription' },
+  { icon: CircleDollarSign, label: 'Billing', path: '/dashboard/librarian/billing' },
+  { icon: TrendingUp, label: 'Usage', path: '/dashboard/librarian/usage' },
+  { icon: LifeBuoy, label: 'Support', path: '/dashboard/librarian/support' },
   { icon: Settings, label: 'Settings', path: '/dashboard/librarian/settings' },
 ]
 
 const RECENT_ACTIVITY = [
   { icon: CheckCircle2, color: 'text-green-500', msg: 'New reader registered: Thabo Mokoena', time: '2 min ago' },
-  { icon: BookOpen, color: 'text-gold', msg: 'Book borrowed: Isizwe Sikhona', time: '15 min ago' },
-  { icon: Upload, color: 'text-blue-500', msg: 'Upload request: Izinganekwane Vol 2', time: '1 hour ago' },
+  { icon: Users, color: 'text-gold', msg: 'New library account activated', time: '15 min ago' },
+  { icon: CircleDollarSign, color: 'text-blue-500', msg: 'Monthly invoice generated', time: '1 hour ago' },
   { icon: Users, color: 'text-purple-500', msg: 'Reader account renewed: Nomsa Dlamini', time: '3 hours ago' },
-  { icon: AlertCircle, color: 'text-orange-500', msg: 'Overdue: The Ndebele Murals (5 days)', time: '5 hours ago' },
+  { icon: AlertCircle, color: 'text-orange-500', msg: 'Support ticket awaiting response', time: '5 hours ago' },
 ]
 
 const ACTIVE_LOANS = [
@@ -37,7 +38,7 @@ export default function LibrarianDashboard() {
   const [mobileOpen, setMobileOpen] = useState(false)
 
   if (!isAuthenticated) return <Navigate to="/login" replace />
-  if (user?.role === 'reader') return <Navigate to="/dashboard/reader" replace />
+  if (user?.role !== 'librarian') return <Navigate to="/dashboard/reader" replace />
 
   return (
     <div className="flex min-h-screen bg-charcoal-50">
@@ -54,18 +55,16 @@ export default function LibrarianDashboard() {
               <p className="text-charcoal-400 text-xs font-sans">{user?.institution || 'Library Management'}</p>
             </div>
           </div>
-          <button className="btn-primary text-xs py-2 px-4 flex items-center gap-1.5">
-            <Upload size={14} /> Upload Book
-          </button>
+          <Link to="/dashboard/librarian/users" className="btn-primary text-xs py-2 px-4">Manage Users</Link>
         </div>
 
         <div className="p-6 space-y-8">
           {/* Stats */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <StatCard icon={BookOpen} label="Books in Collection" value={books.length} index={0} accent />
+            <StatCard icon={Users} label="Total Library Users" value="1,240" index={0} accent />
             <StatCard icon={Users} label="Active Readers" value="284" index={1} />
             <StatCard icon={TrendingUp} label="Loans This Month" value="47" sub="+12% from last month" index={2} />
-            <StatCard icon={Clock} label="Overdue Returns" value="3" sub="Notifications sent" index={3} />
+            <StatCard icon={Clock} label="Subscription Renewal" value="24 days" sub="Institutional plan" index={3} />
           </div>
 
           <div className="grid md:grid-cols-2 gap-6">
@@ -146,17 +145,23 @@ export default function LibrarianDashboard() {
             </div>
           </section>
 
-          {/* Upload UI */}
+          {/* Support and Billing Summary */}
           <section className="bg-white rounded-xl border border-charcoal-100 overflow-hidden">
             <div className="px-5 py-4 border-b border-charcoal-100">
-              <h2 className="font-display font-bold text-charcoal text-base">Upload New Content</h2>
+              <h2 className="font-display font-bold text-charcoal text-base">Subscription & Support</h2>
             </div>
             <div className="p-5">
-              <div className="border-2 border-dashed border-charcoal-200 rounded-xl p-10 text-center hover:border-gold/40 transition-colors cursor-pointer">
-                <Upload size={28} className="text-charcoal-300 mx-auto mb-3" />
-                <p className="font-sans font-semibold text-charcoal-500 text-sm">Drag & drop files here</p>
-                <p className="text-charcoal-400 text-xs font-sans mt-1">PDF, EPUB • Max 50MB per file</p>
-                <button className="mt-4 btn-primary text-xs py-2 px-5">Select Files</button>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="border border-brown-border rounded-xl p-4">
+                  <p className="text-charcoal-500 text-xs font-sans mb-1">Plan</p>
+                  <p className="font-display text-charcoal text-lg">Institutional</p>
+                  <p className="text-charcoal-400 text-xs font-sans mt-2">Licensed users: 1500</p>
+                </div>
+                <div className="border border-brown-border rounded-xl p-4">
+                  <p className="text-charcoal-500 text-xs font-sans mb-1">Support</p>
+                  <p className="font-display text-charcoal text-lg">2 open tickets</p>
+                  <p className="text-charcoal-400 text-xs font-sans mt-2">Last update: 3 hours ago</p>
+                </div>
               </div>
             </div>
           </section>

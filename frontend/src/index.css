@@ -14,7 +14,7 @@
   }
 
   body {
-    @apply bg-brown-ivory text-charcoal font-sans;
+    @apply bg-white text-charcoal font-sans;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -26,11 +26,11 @@
 
 @layer components {
   .btn-primary {
-    @apply bg-brown-dark text-brown-warm font-sans font-semibold px-6 py-3 rounded-lg hover:bg-brown-rich transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0;
+    @apply bg-brown-dark text-white font-sans font-semibold px-6 py-3 rounded-lg hover:bg-brown-rich transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0;
   }
 
   .btn-secondary {
-    @apply bg-transparent text-brown-dark border-2 border-brown-dark font-sans font-semibold px-6 py-3 rounded-lg hover:bg-brown-dark hover:text-brown-warm transition-all duration-200;
+    @apply bg-white text-brown-dark border-2 border-brown-dark font-sans font-semibold px-6 py-3 rounded-lg hover:bg-brown-dark hover:text-white transition-all duration-200 shadow-sm;
   }
 
   .btn-ghost {
@@ -38,7 +38,7 @@
   }
 
   .card {
-    @apply bg-brown-warm rounded-xl border border-brown-border shadow-sm hover:shadow-md transition-all duration-300;
+    @apply bg-white rounded-2xl border border-brown-border shadow-sm hover:shadow-lg transition-all duration-300;
   }
 
   .section-title {
@@ -54,7 +54,7 @@
   }
 
   .skeleton {
-    background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+    background: linear-gradient(90deg, #f7f7f7 25%, #ececec 50%, #f7f7f7 75%);
     background-size: 200px 100%;
     @apply animate-shimmer rounded;
   }

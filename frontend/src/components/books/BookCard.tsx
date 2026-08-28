@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Star, BookOpen, Calendar } from 'lucide-react'
+import { Eye } from 'lucide-react'
 import type { Book } from '../../types'
 
 interface BookCardProps {
@@ -19,7 +19,7 @@ function BookCover({ book }: { book: Book }) {
   const pattern = COVER_PATTERNS[book.coverPattern] || COVER_PATTERNS.geometric
   return (
     <div
-      className="relative w-full aspect-[2/3] rounded-t-lg overflow-hidden"
+      className="relative w-full aspect-[2/3] rounded-t-2xl overflow-hidden"
       style={{ backgroundColor: book.coverColor }}
     >
       <div className="absolute inset-0" style={{ backgroundImage: pattern, backgroundSize: '20px 20px' }} />
@@ -31,9 +31,9 @@ function BookCover({ book }: { book: Book }) {
         <div className="w-8 h-px bg-gold/60 mt-1 mb-3" />
         <p className="text-white/70 text-xs font-sans">{book.author}</p>
       </div>
-      <div className="absolute bottom-0 left-0 right-0 h-1 bg-gold/40" />
+      <div className="absolute bottom-0 left-0 right-0 h-1 bg-brown-dark/30" />
       <div className="absolute top-2 right-2">
-        <span className="bg-charcoal/60 text-gold text-xs px-2 py-0.5 rounded-full font-sans font-semibold backdrop-blur-sm">
+        <span className="bg-white/85 text-brown-dark text-xs px-2 py-0.5 rounded-full font-sans font-semibold backdrop-blur-sm border border-brown-border">
           {book.language}
         </span>
       </div>
@@ -47,42 +47,27 @@ export default function BookCard({ book, index = 0 }: BookCardProps) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.05, duration: 0.4 }}
-      whileHover={{ y: -4 }}
-      className="card group cursor-pointer"
+      className="group"
     >
-      <Link to={`/books/${book.id}`} className="block">
-        <BookCover book={book} />
-        <div className="p-4">
-          <div className="flex items-start justify-between gap-2 mb-1">
-            <h3 className="font-display font-semibold text-charcoal text-sm leading-snug line-clamp-2 group-hover:text-gold-700 transition-colors">
-              {book.title}
-            </h3>
+      <Link to={`/books/${book.id}`} className="block" aria-label={`View ${book.title}`}>
+        <motion.div whileHover={{ scale: 1.03 }} transition={{ duration: 0.25, ease: 'easeOut' }} className="relative rounded-2xl overflow-hidden shadow-sm border border-brown-border bg-white">
+          <BookCover book={book} />
+          <div className="absolute inset-0 bg-white/88 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col items-center justify-center text-center p-3">
+            <h3 className="font-display font-semibold text-brown-dark text-sm leading-snug line-clamp-2 mb-1">{book.title}</h3>
+            <p className="text-charcoal-500 text-xs font-sans mb-1.5">By {book.author}</p>
+            <p className="text-gold text-xs font-sans mb-3">{book.language}</p>
+            <span className="inline-flex items-center gap-1.5 bg-brown-dark text-white text-xs font-semibold px-3 py-1 rounded-full shadow-sm">
+              <Eye size={12} /> View Book
+            </span>
           </div>
-          <p className="text-charcoal-400 text-xs font-sans mb-2">{book.author}</p>
+        </motion.div>
 
-          <div className="flex items-center gap-3 text-xs text-charcoal-400 font-sans mb-3">
-            <span className="flex items-center gap-1">
-              <Star size={11} className="text-gold fill-gold" />
-              {book.rating.toFixed(1)}
-            </span>
-            <span className="flex items-center gap-1">
-              <BookOpen size={11} />
-              {book.pages}p
-            </span>
-            <span className="flex items-center gap-1">
-              <Calendar size={11} />
-              {book.publicationYear}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <span className="bg-charcoal-50 text-charcoal-500 text-xs px-2 py-0.5 rounded-full font-sans">
-              {book.genre}
-            </span>
-            <span className="text-gold text-xs font-semibold font-sans group-hover:underline">
-              Preview →
-            </span>
-          </div>
+        <div className="pt-3 pb-1">
+          <h3 className="font-display font-semibold text-charcoal text-sm leading-snug line-clamp-2">
+            {book.title}
+          </h3>
+          <p className="text-charcoal-500 text-xs font-sans mt-0.5">By {book.author}</p>
+          <p className="text-brown-rich text-xs font-sans mt-1">{book.language}</p>
         </div>
       </Link>
     </motion.div>

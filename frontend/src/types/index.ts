@@ -27,7 +27,6 @@ export interface Book {
   id: string
   title: string
   author: string
-  authorId: string
   language: Language
   genre: Genre
   description: string
@@ -43,16 +42,6 @@ export interface Book {
   tags: string[]
 }
 
-export interface Author {
-  id: string
-  name: string
-  bio: string
-  location: string
-  languages: Language[]
-  bookCount: number
-  avatar: string
-}
-
 export interface Library {
   id: string
   name: string
@@ -65,7 +54,7 @@ export interface Library {
   description: string
 }
 
-export type UserRole = 'reader' | 'librarian' | 'admin' | 'author'
+export type UserRole = 'reader' | 'librarian' | 'admin'
 
 export interface User {
   id: string

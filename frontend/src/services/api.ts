@@ -52,9 +52,4 @@ export const usersApi = {
   updateProfile: (data: object) => api.put('/users/me', data),
 }
 
-export const authorsApi = {
-  getAll: () => api.get('/authors'),
-  submit: (manuscript: object) => api.post('/authors/submit', manuscript),
-}
-
 export default api

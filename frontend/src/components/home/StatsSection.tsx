@@ -16,9 +16,9 @@ const STATS = [
 
 export default function StatsSection() {
   return (
-    <section className="py-20 bg-charcoal border-y-4 border-gold/30 relative overflow-hidden">
+    <section className="py-20 bg-white border-y border-brown-border relative overflow-hidden">
       <div className="absolute inset-0 opacity-5"
-        style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(212,175,55,0.5) 1px, transparent 0)', backgroundSize: '32px 32px' }}
+        style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(59,36,24,0.08) 1px, transparent 0)', backgroundSize: '32px 32px' }}
       />
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <motion.div
@@ -27,8 +27,8 @@ export default function StatsSection() {
           viewport={{ once: true }}
           className="text-center mb-12"
         >
-          <p className="text-gold font-sans font-semibold text-sm tracking-widest uppercase mb-2">By the Numbers</p>
-          <h2 className="text-white font-display font-bold text-3xl md:text-4xl">Growing Africa's Digital Archive</h2>
+          <p className="text-brown-terracotta font-sans font-semibold text-sm tracking-widest uppercase mb-2">By the Numbers</p>
+          <h2 className="text-charcoal font-display font-bold text-3xl md:text-4xl">Growing Africa's Digital Archive</h2>
         </motion.div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
@@ -41,11 +41,11 @@ export default function StatsSection() {
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.08 }}
-                className="bg-white/5 border border-white/10 rounded-xl p-5 text-center hover:border-gold/30 hover:bg-white/8 transition-all"
+                className="bg-white border border-brown-border rounded-2xl p-5 text-center hover:border-brown-dark/25 hover:shadow-lg transition-all"
               >
-                <Icon size={22} className="text-gold mx-auto mb-3" />
-                <div className="text-white font-display font-bold text-2xl mb-1">{stat.value}</div>
-                <div className="text-charcoal-400 text-xs font-sans leading-tight">{stat.label}</div>
+                <Icon size={22} className="text-brown-terracotta mx-auto mb-3" />
+                <div className="text-charcoal font-display font-bold text-2xl mb-1">{stat.value}</div>
+                <div className="text-charcoal-500 text-xs font-sans leading-tight">{stat.label}</div>
               </motion.div>
             )
           })}
