@@ -24,12 +24,7 @@ export default function BookDetailsPage() {
   }
 
   const similar = books.filter((b) => b.language === book.language && b.id !== book.id).slice(0, 4)
-
-  const COVER_PATTERNS: Record<string, string> = {
-    geometric: 'repeating-linear-gradient(45deg, rgba(255,255,255,0.05) 0px, rgba(255,255,255,0.05) 2px, transparent 2px, transparent 12px)',
-    waves: 'repeating-linear-gradient(135deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 1px, transparent 1px, transparent 10px)',
-    dots: 'radial-gradient(circle, rgba(255,255,255,0.12) 1px, transparent 1px)',
-  }
+  const coverSrc = book.coverImage || `/book-covers/${book.id}.svg`
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="min-h-screen bg-white pt-20">
@@ -54,13 +49,7 @@ export default function BookDetailsPage() {
                 className="w-full max-w-xs mx-auto aspect-[2/3] rounded-xl overflow-hidden shadow-2xl border-b-4 border-gold"
                 style={{ backgroundColor: book.coverColor }}
               >
-                <div className="absolute inset-0" style={{ backgroundImage: COVER_PATTERNS[book.coverPattern] || COVER_PATTERNS.geometric, backgroundSize: '20px 20px' }} />
-                <div className="relative h-full flex flex-col items-center justify-center p-6 text-center">
-                  <div className="w-10 h-px bg-gold/60 mb-4" />
-                  <h2 className="text-white font-display font-bold text-lg leading-tight mb-3">{book.title}</h2>
-                  <div className="w-10 h-px bg-gold/60 mb-3" />
-                  <p className="text-white/70 text-sm font-sans">{book.author}</p>
-                </div>
+                <img src={coverSrc} alt={`${book.title} cover`} className="absolute inset-0 h-full w-full object-cover" loading="eager" />
               </div>
 
               {isAuthenticated ? (

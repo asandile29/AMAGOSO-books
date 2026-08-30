@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" role="img" aria-labelledby="title desc">
+  <title id="title">The Ndebele Murals Art as Language</title>
+  <desc id="desc">Illustrated cover art for The Ndebele Murals Art as Language</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F39C12" />
+      <stop offset="100%" stop-color="#C97A06" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="15%" r="75%">
+      <stop offset="0%" stop-color="#FFF7ED" stop-opacity="0.9" />
+      <stop offset="68%" stop-color="#FFF7ED" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#FFF7ED" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDF8" stop-opacity="0.94" />
+      <stop offset="100%" stop-color="#FFFDF8" stop-opacity="0.76" />
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="1200" fill="url(#bg)" />
+  <rect width="800" height="1200" fill="url(#glow)" />
+  <circle cx="634" cy="186" r="170" fill="#FFF7ED" fill-opacity="0.08" />
+  <circle cx="150" cy="980" r="220" fill="#FFF1D0" fill-opacity="0.08" />
+  <path d="M0 870 C120 790 210 790 318 850 S560 940 800 844 L800 1200 L0 1200 Z" fill="#FFF7ED" fill-opacity="0.06" />
+  <path d="M0 920 C160 852 288 862 392 918 S600 994 800 914" fill="none" stroke="#FFF7ED" stroke-opacity="0.12" stroke-width="3" />
+
+  <rect x="60" y="76" width="680" height="1048" rx="42" fill="none" stroke="#FFF7ED" stroke-opacity="0.24" stroke-width="2" />
+  <rect x="92" y="92" width="300" height="210" rx="26" fill="url(#panel)" />
+  <rect x="92" y="92" width="300" height="8" rx="4" fill="#FFF1D0" />
+  <text x="110" y="150" fill="#3B2418" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-weight="700"><tspan x="110" dy="0">The Ndebele Murals</tspan><tspan x="110" dy="72">Art as Language</tspan></text>
+  <text x="110" y="260" fill="#C97A06" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="600" letter-spacing="3">THANDI MAHLANGU</text>
+  <text x="110" y="294" fill="#C97A06" font-family="Inter, Arial, sans-serif" font-size="16" letter-spacing="4">HERITAGE</text>
+
+  <g opacity="0.95">
+    <g transform="translate(164 750) scale(1.18)" fill="none" stroke="#FFF7ED" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="-48" r="16" fill="#FFF7ED" stroke="none" />
+      <path d="M0 -30 C-8 -6 -10 14 -8 38" />
+      <path d="M-8 10 C-26 12 -38 22 -48 32" /> <path d="M-8 12 C12 18 26 28 42 36" />
+      <path d="M-8 38 C-20 60 -24 82 -32 106" />
+      <path d="M-8 38 C4 62 10 84 20 108" />
+    </g>
+  <g transform="translate(496 516) scale(0.98)" fill="none" stroke="#FFF1D0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M0 10 C18 -8 36 -8 54 10" /><path d="M54 10 C70 -6 88 -6 106 10" /><path d="M16 22 C34 28 48 30 60 22" /></g><g transform="translate(86 848) scale(1.06)"><path d="M0 42 L60 0 L120 42 L180 0 L240 42 L300 0 L360 42" fill="none" stroke="#FFF1D0" stroke-width="8" opacity="0.34" /><path d="M20 98 L80 58 L140 98 L200 58 L260 98 L320 58 L380 98" fill="none" stroke="#FFF7ED" stroke-width="4" opacity="0.18" /></g></g>
+
+  <path d="M92 332 H274" stroke="#FFF1D0" stroke-width="4" stroke-linecap="round" opacity="0.9" />
+  <path d="M92 338 H228" stroke="#FFF7ED" stroke-width="2" stroke-linecap="round" opacity="0.5" />
+  <text x="92" y="1088" fill="#FFFDF8" font-family="Georgia, 'Times New Roman', serif" font-size="28" letter-spacing="1.8">AMAGOSO DIGITAL LIBRARY</text>
+  <text x="92" y="1118" fill="#FFF7ED" font-family="Inter, Arial, sans-serif" font-size="14" letter-spacing="3.5">ILLUSTRATED EDITION</text>
+</svg>

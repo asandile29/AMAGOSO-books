@@ -30,6 +30,7 @@ export interface Book {
   language: Language
   genre: Genre
   description: string
+  coverImage?: string
   coverColor: string
   coverPattern: string
   publicationYear: number

@@ -16,21 +16,13 @@ const COVER_PATTERNS: Record<string, string> = {
 }
 
 function BookCover({ book }: { book: Book }) {
-  const pattern = COVER_PATTERNS[book.coverPattern] || COVER_PATTERNS.geometric
+  const coverSrc = book.coverImage || `/book-covers/${book.id}.svg`
   return (
     <div
       className="relative w-full aspect-[2/3] rounded-t-2xl overflow-hidden"
       style={{ backgroundColor: book.coverColor }}
     >
-      <div className="absolute inset-0" style={{ backgroundImage: pattern, backgroundSize: '20px 20px' }} />
-      <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
-        <div className="w-8 h-px bg-gold/60 mb-3" />
-        <h3 className="text-white font-display font-bold text-sm leading-snug mb-2 line-clamp-3">
-          {book.title}
-        </h3>
-        <div className="w-8 h-px bg-gold/60 mt-1 mb-3" />
-        <p className="text-white/70 text-xs font-sans">{book.author}</p>
-      </div>
+      <img src={coverSrc} alt={`${book.title} cover`} className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
       <div className="absolute bottom-0 left-0 right-0 h-1 bg-brown-dark/30" />
       <div className="absolute top-2 right-2">
         <span className="bg-white/85 text-brown-dark text-xs px-2 py-0.5 rounded-full font-sans font-semibold backdrop-blur-sm border border-brown-border">

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" role="img" aria-labelledby="title desc">
+  <title id="title">Isizwe Sikhona The Nation Endures</title>
+  <desc id="desc">Illustrated cover art for Isizwe Sikhona The Nation Endures</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6E2C00" />
+      <stop offset="100%" stop-color="#442000" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="15%" r="75%">
+      <stop offset="0%" stop-color="#FFF7ED" stop-opacity="0.9" />
+      <stop offset="68%" stop-color="#FFF7ED" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#FFF7ED" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDF8" stop-opacity="0.94" />
+      <stop offset="100%" stop-color="#FFFDF8" stop-opacity="0.76" />
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="1200" fill="url(#bg)" />
+  <rect width="800" height="1200" fill="url(#glow)" />
+  <circle cx="634" cy="186" r="170" fill="#FFF7ED" fill-opacity="0.08" />
+  <circle cx="150" cy="980" r="220" fill="#D9B67C" fill-opacity="0.08" />
+  <path d="M0 870 C120 790 210 790 318 850 S560 940 800 844 L800 1200 L0 1200 Z" fill="#FFF7ED" fill-opacity="0.06" />
+  <path d="M0 920 C160 852 288 862 392 918 S600 994 800 914" fill="none" stroke="#FFF7ED" stroke-opacity="0.12" stroke-width="3" />
+
+  <rect x="60" y="76" width="680" height="1048" rx="42" fill="none" stroke="#FFF7ED" stroke-opacity="0.24" stroke-width="2" />
+  <rect x="92" y="92" width="300" height="210" rx="26" fill="url(#panel)" />
+  <rect x="92" y="92" width="300" height="8" rx="4" fill="#D9B67C" />
+  <text x="110" y="150" fill="#3B2418" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-weight="700"><tspan x="110" dy="0">Isizwe Sikhona</tspan><tspan x="110" dy="72">The Nation Endures</tspan></text>
+  <text x="110" y="260" fill="#442000" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="600" letter-spacing="3">PROF. NOKWANDA CELE</text>
+  <text x="110" y="294" fill="#442000" font-family="Inter, Arial, sans-serif" font-size="16" letter-spacing="4">HISTORY</text>
+
+  <g opacity="0.95">
+    <g transform="translate(164 752) scale(1.2)" fill="none" stroke="#FFF7ED" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="0" cy="-48" r="16" fill="#FFF7ED" stroke="none" />
+      <path d="M0 -30 C-8 -6 -10 14 -8 38" />
+      <path d="M-8 8 C-28 -6 -42 -12 -58 -22" /> <path d="M-8 12 C14 4 28 -10 42 -22" />
+      <path d="M-8 38 C-20 60 -24 82 -32 106" />
+      <path d="M-8 38 C4 62 10 84 20 108" />
+    </g>
+  <g transform="translate(470 536) scale(0.95)" fill="none" stroke="#D9B67C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="56" cy="38" r="28" fill="#D9B67C" stroke="none" /><circle cx="56" cy="38" r="18" fill="#FFF7ED" fill-opacity="0.18" stroke="none" /><path d="M28 54 C14 68 10 84 14 98" /><path d="M84 54 C100 68 106 84 102 98" /><path d="M22 30 C8 28 0 34 0 46" /><path d="M90 30 C106 28 114 34 114 46" /></g><g transform="translate(84 850) scale(1.1)"><circle cx="120" cy="96" r="50" fill="#D9B67C" fill-opacity="0.24" stroke="none" /><path d="M12 132 C72 86 168 86 228 132" fill="none" stroke="#D9B67C" stroke-width="10" opacity="0.36" /></g></g>
+
+  <path d="M92 332 H274" stroke="#D9B67C" stroke-width="4" stroke-linecap="round" opacity="0.9" />
+  <path d="M92 338 H228" stroke="#FFF7ED" stroke-width="2" stroke-linecap="round" opacity="0.5" />
+  <text x="92" y="1088" fill="#FFFDF8" font-family="Georgia, 'Times New Roman', serif" font-size="28" letter-spacing="1.8">AMAGOSO DIGITAL LIBRARY</text>
+  <text x="92" y="1118" fill="#FFF7ED" font-family="Inter, Arial, sans-serif" font-size="14" letter-spacing="3.5">ILLUSTRATED EDITION</text>
+</svg>
