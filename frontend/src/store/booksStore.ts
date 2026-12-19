@@ -30,6 +30,15 @@ export const useBooksStore = create<BooksState>()((set, get) => ({
 
   setCurrentPage: (p: number) => set({ currentPage: p }),
 
+  hydrateCatalogue: (books: Book[]) => {
+    set({
+      books,
+      featuredBooks: books.filter((book) => book.featured),
+      totalPages: Math.ceil(books.length / BOOKS_PER_PAGE),
+      isLoading: false,
+    })
+  },
+
   getFilteredBooks: (): Book[] => {
     const { books, searchQuery, selectedLanguage, selectedGenre } = get()
     return books.filter((b) => {

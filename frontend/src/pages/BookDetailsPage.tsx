@@ -8,7 +8,7 @@ import BookCard from '../components/books/BookCard'
 export default function BookDetailsPage() {
   const { id } = useParams<{ id: string }>()
   const { getBookById, books } = useBooksStore()
-  const { isAuthenticated } = useAuthStore()
+  const { isAuthenticated, user } = useAuthStore()
   const book = getBookById(id || '')
 
   if (!book) {
@@ -24,7 +24,11 @@ export default function BookDetailsPage() {
   }
 
   const similar = books.filter((b) => b.language === book.language && b.id !== book.id).slice(0, 4)
-  const coverSrc = book.coverImage || `/book-covers/${book.id}.svg`
+  const coverSrc = book.coverImage ? encodeURI(book.coverImage) : `/book-covers/${book.id}.svg`
+  const canRead = user?.role === 'individual_reader' || user?.role === 'library_user'
+  const readerPath = user?.role === 'library_user'
+    ? `/dashboard/library/read/${book.id}`
+    : `/dashboard/reader/read/${book.id}`
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="min-h-screen bg-white pt-20">
@@ -52,17 +56,23 @@ export default function BookDetailsPage() {
                 <img src={coverSrc} alt={`${book.title} cover`} className="absolute inset-0 h-full w-full object-cover" loading="eager" />
               </div>
 
-              {isAuthenticated ? (
+              {canRead ? (
                 <div className="mt-6 flex gap-3">
-                  <button className="flex-1 btn-primary text-sm py-2.5 flex items-center justify-center gap-2">
-                    <BookOpen size={16} /> Read Now
-                  </button>
+                  <Link to={readerPath}
+                    className="flex-1 btn-primary text-sm py-2.5 flex items-center justify-center gap-2">
+                    <BookOpen size={16} /> Read Demo Edition
+                  </Link>
                   <button className="w-11 h-11 border border-charcoal-200 hover:border-gold rounded-lg flex items-center justify-center text-charcoal-400 hover:text-gold transition-colors">
                     <BookMarked size={17} />
                   </button>
                   <button className="w-11 h-11 border border-charcoal-200 hover:border-gold rounded-lg flex items-center justify-center text-charcoal-400 hover:text-gold transition-colors">
                     <Share2 size={17} />
                   </button>
+                </div>
+              ) : isAuthenticated ? (
+                <div className="mt-6 bg-brown-warm border border-brown-border rounded-xl p-4">
+                  <p className="font-display text-brown-dark text-lg mb-1">Reading access is not enabled for this role</p>
+                  <p className="text-charcoal-500 text-sm font-sans">Sign in as an individual reader or library user to open the demo reading edition.</p>
                 </div>
               ) : (
                 <div className="mt-6 bg-brown-warm border border-brown-border rounded-xl p-4">

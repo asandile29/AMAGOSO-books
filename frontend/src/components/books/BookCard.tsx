@@ -16,7 +16,7 @@ const COVER_PATTERNS: Record<string, string> = {
 }
 
 function BookCover({ book }: { book: Book }) {
-  const coverSrc = book.coverImage || `/book-covers/${book.id}.svg`
+  const coverSrc = book.coverImage ? encodeURI(book.coverImage) : `/book-covers/${book.id}.svg`
   return (
     <div
       className="relative w-full aspect-[2/3] rounded-t-2xl overflow-hidden"

@@ -22,7 +22,7 @@ export default function HeroSection() {
   }
 
   return (
-    <section className="relative min-h-[92vh] bg-white flex items-center overflow-hidden pt-10">
+    <section className="relative min-h-[82vh] bg-[#f4efe6] flex items-center overflow-hidden pt-10">
       {/* Background pattern */}
       <div className="absolute inset-0 opacity-[0.035]"
         style={{
@@ -30,35 +30,33 @@ export default function HeroSection() {
         }}
       />
 
-      {/* Gradient orbs */}
-      <div className="absolute top-1/4 right-1/4 w-96 h-96 bg-brown-terracotta/8 rounded-full blur-3xl" />
-      <div className="absolute bottom-1/4 left-1/4 w-64 h-64 bg-brown-dark/5 rounded-full blur-3xl" />
-
       {/* Gold accent bar */}
       <div className="absolute top-0 left-0 right-0 h-1 bg-brown-dark" />
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 w-full">
-        <div className="grid lg:grid-cols-[280px_1fr] gap-10 items-center">
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_240px] gap-10 items-center">
           {heroBook && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="max-w-[280px] mx-auto lg:mx-0"
+              className="order-2 lg:order-2 max-w-[220px] mx-auto lg:mx-0"
             >
-              <Link to={`/books/${heroBook.id}`} className="block rounded-2xl overflow-hidden shadow-2xl border border-brown-border bg-white">
-                <div className="aspect-[2/3] relative" style={{ backgroundColor: heroBook.coverColor }}>
-                  <div className="absolute inset-0 bg-gradient-to-b from-transparent to-charcoal/20" />
-                  <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
-                    <p className="text-brown-warm/80 text-xs font-sans tracking-[0.2em] uppercase mb-3">Featured Book</p>
-                    <h3 className="text-brown-warm font-display text-xl leading-tight mb-3">{heroBook.title}</h3>
-                    <p className="text-brown-warm/80 text-sm font-sans">By {heroBook.author}</p>
-                  </div>
+              <Link to={`/books/${heroBook.id}`} className="block group">
+                <div className="aspect-[2/3] overflow-hidden rounded-md border border-brown-border bg-white shadow-xl">
+                  <img
+                    src={heroBook.coverImage ? encodeURI(heroBook.coverImage) : `/book-covers/${heroBook.id}.svg`}
+                    alt={`${heroBook.title} book cover`}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                    loading="eager"
+                  />
                 </div>
+                <p className="mt-3 text-sm font-semibold text-brown-dark line-clamp-2">{heroBook.title}</p>
+                <p className="mt-1 text-xs text-charcoal-500">{heroBook.author}</p>
               </Link>
             </motion.div>
           )}
 
-          <div className="max-w-3xl mx-auto text-center lg:text-left lg:mx-0">
+          <div className="order-1 max-w-3xl mx-auto text-center lg:text-left lg:mx-0">
           {/* Badge */}
           <motion.div
             custom={0} variants={fadeUp} initial="hidden" animate="show"

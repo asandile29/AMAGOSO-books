@@ -65,6 +65,25 @@ public record BookSummaryDto(
     string Genre, double Rating, bool Featured, string CoverColor
 );
 
+public record BookPublicDto(
+    Guid Id,
+    string Title,
+    string? AuthorName,
+    string? Description,
+    string? CoverUrl,
+    string? Isbn,
+    string? Publisher,
+    int? PublicationYear,
+    string? Language,
+    string? Genre,
+    string Status,
+    bool IsFeatured,
+    bool IsNew,
+    bool IsPopular,
+    DateTime? PublishedAt,
+    DateTime CreatedAt
+);
+
 // Libraries
 public record LibraryDto(string Id, string Name, string Location, string Province, string Type, int MemberCount, string PartnerSince);
 

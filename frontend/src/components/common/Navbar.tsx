@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Menu, X, BookOpen, LogOut, LayoutDashboard } from 'lucide-react'
-import { useAuthStore } from '../../store/authStore'
+import { Menu, X, LogOut, LayoutDashboard } from 'lucide-react'
+import { useAuthStore, dashboardPathForRole } from '../../store/authStore'
 
 const PUBLIC_NAV_LINKS = [
   { label: 'Home', path: '/' },
@@ -37,12 +37,7 @@ export default function Navbar() {
 
   useEffect(() => setMobileOpen(false), [location.pathname])
 
-  const dashboardPath =
-    user?.role === 'admin'
-      ? '/dashboard/admin'
-      : user?.role === 'librarian'
-      ? '/dashboard/librarian'
-      : '/dashboard/reader'
+  const dashboardPath = dashboardPathForRole(user?.role ?? 'individual_reader')
 
   const navLinks = isAuthenticated ? READER_NAV_LINKS : PUBLIC_NAV_LINKS
 
@@ -57,14 +52,10 @@ export default function Navbar() {
       <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 md:h-20">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-9 h-9 bg-brown-dark rounded-lg flex items-center justify-center group-hover:scale-105 transition-transform shadow-sm">
-              <BookOpen size={20} className="text-white" />
-            </div>
-            <div>
-              <div className="text-brown-dark font-display font-bold text-base leading-tight">AMAGOSO</div>
-              <div className="text-brown-rich text-xs font-sans tracking-wider">DIGITAL LIBRARY</div>
-            </div>
+          <Link to="/" className="flex items-center group" aria-label="Amagoso Books home">
+            <span className="inline-flex items-center rounded-md bg-[#f4efe6] px-2 py-1">
+              <img src="/AMBLogo.png" alt="Amagoso Books" className="h-7 md:h-8 w-auto" />
+            </span>
           </Link>
 
           {/* Desktop nav */}

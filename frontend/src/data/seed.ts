@@ -375,10 +375,12 @@ export const LIBRARIES: Library[] = [
 ]
 
 export const USERS: User[] = [
-  { id: 'u001', name: 'Andiso Magoso', email: 'andisomagoso@gmail.com', role: 'admin', institution: 'AMAGOSO HOLDINGS', avatar: '👨🏾', joinedAt: '2024-01-01', savedBooks: ['b001', 'b013', 'b019'], readingHistory: ['b001', 'b002', 'b013'] },
-  { id: 'u002', name: 'Nomsa Khoza', email: 'nomsa.khoza@durban.gov.za', role: 'librarian', institution: 'Durban Central Library', avatar: '👩🏾', joinedAt: '2024-03-15', savedBooks: ['b001', 'b009'], readingHistory: ['b001', 'b009', 'b019'] },
-  { id: 'u003', name: 'Siphamandla Ndlovu', email: 'sipho.ndlovu@student.ukzn.ac.za', role: 'reader', institution: 'UKZN', avatar: '👨🏾', joinedAt: '2024-06-01', savedBooks: ['b013', 'b006'], readingHistory: ['b013', 'b006', 'b002'] },
-  { id: 'u004', name: 'Lerato Molefe', email: 'lerato@ufh.ac.za', role: 'librarian', institution: 'University of Fort Hare', avatar: '👩🏾', joinedAt: '2024-08-20', savedBooks: ['b018', 'b002'], readingHistory: ['b018', 'b002', 'b015'] },
+  { id: 'u001', name: 'Andiso Magoso', email: 'andisomagoso@gmail.com', role: 'amagoso_super_admin', institution: 'AMAGOSO HOLDINGS', avatar: '👨🏾', joinedAt: '2024-01-01', savedBooks: ['b001', 'b013', 'b019'], readingHistory: ['b001', 'b002', 'b013'] },
+  { id: 'u005', name: 'Thandiwe Zulu', email: 'thandiwe.zulu@amagoso.com', role: 'amagoso_staff', institution: 'AMAGOSO HOLDINGS', avatar: '👩🏾', joinedAt: '2024-02-10', savedBooks: [], readingHistory: [] },
+  { id: 'u002', name: 'Nomsa Khoza', email: 'nomsa.khoza@durban.gov.za', role: 'library_admin', institution: 'Durban Central Library', avatar: '👩🏾', joinedAt: '2024-03-15', savedBooks: ['b001', 'b009'], readingHistory: ['b001', 'b009', 'b019'] },
+  { id: 'u003', name: 'Siphamandla Ndlovu', email: 'sipho.ndlovu@student.ukzn.ac.za', role: 'individual_reader', institution: 'UKZN', avatar: '👨🏾', joinedAt: '2024-06-01', savedBooks: ['b013', 'b006'], readingHistory: ['b013', 'b006', 'b002'] },
+  { id: 'u004', name: 'Lerato Molefe', email: 'lerato@ufh.ac.za', role: 'library_admin', institution: 'University of Fort Hare', avatar: '👩🏾', joinedAt: '2024-08-20', savedBooks: ['b018', 'b002'], readingHistory: ['b018', 'b002', 'b015'] },
+  { id: 'u006', name: 'Zanele Mokoena', email: 'zanele.mokoena@durban.gov.za', role: 'library_user', institution: 'Durban Central Library', avatar: '👩🏾', joinedAt: '2024-09-01', savedBooks: ['b009'], readingHistory: ['b009'] },
 ]
 
 export const TESTIMONIALS = [

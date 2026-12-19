@@ -31,6 +31,10 @@ export interface Book {
   genre: Genre
   description: string
   coverImage?: string
+  /** Database UUID when the book came from Supabase; `id` is the slug used across the app. */
+  dbId?: string
+  /** Readable PDF for the in-browser reader. */
+  fileUrl?: string
   coverColor: string
   coverPattern: string
   publicationYear: number
@@ -55,7 +59,12 @@ export interface Library {
   description: string
 }
 
-export type UserRole = 'reader' | 'librarian' | 'admin'
+export type UserRole =
+  | 'individual_reader'
+  | 'library_user'
+  | 'library_admin'
+  | 'amagoso_staff'
+  | 'amagoso_super_admin'
 
 export interface User {
   id: string
@@ -76,6 +85,8 @@ export interface AuthState {
   user: User | null
   isAuthenticated: boolean
   isLoading: boolean
+  /** Last sign-in / sign-up error or notice from the server, for the auth pages to show. */
+  authMessage: string | null
   login: (email: string, password: string) => Promise<boolean>
   register: (data: RegisterData) => Promise<boolean>
   logout: () => void
@@ -102,6 +113,7 @@ export interface BooksState {
   setSelectedLanguage: (l: Language | 'All') => void
   setSelectedGenre: (g: Genre | 'All') => void
   setCurrentPage: (p: number) => void
+  hydrateCatalogue: (books: Book[]) => void
   getFilteredBooks: () => Book[]
   getBookById: (id: string) => Book | undefined
 }

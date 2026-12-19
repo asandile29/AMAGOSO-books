@@ -15,9 +15,26 @@ type AuthApiResponse = {
 }
 
 const mapRole = (role: string): User['role'] => {
-  if (role === 'SUPER_ADMIN' || role === 'AMAGOSO_STAFF') return 'admin'
-  if (role === 'LIBRARY_ADMIN') return 'librarian'
-  return 'reader'
+  if (role === 'SUPER_ADMIN') return 'amagoso_super_admin'
+  if (role === 'AMAGOSO_STAFF') return 'amagoso_staff'
+  if (role === 'LIBRARY_ADMIN') return 'library_admin'
+  if (role === 'LIBRARY_USER') return 'library_user'
+  return 'individual_reader'
+}
+
+// Every role resolves to exactly one dashboard root (architecture.routing_rules).
+export const dashboardPathForRole = (role: User['role']): string => {
+  switch (role) {
+    case 'library_user':
+      return '/dashboard/library'
+    case 'library_admin':
+      return '/dashboard/library-admin'
+    case 'amagoso_staff':
+    case 'amagoso_super_admin':
+      return '/dashboard/admin'
+    default:
+      return '/dashboard/reader'
+  }
 }
 
 const mapAuthUser = (payload: AuthApiResponse): User => ({
@@ -34,6 +51,17 @@ const mapAuthUser = (payload: AuthApiResponse): User => ({
   organisationName: payload.organisationName || undefined,
 })
 
+// Seeded demo accounts keep their sample saved books / reading history on the dashboards.
+const withDemoActivity = (user: User): User => {
+  const demo = USERS.find((u) => u.email.toLowerCase() === user.email.toLowerCase())
+  return demo ? { ...user, avatar: demo.avatar, savedBooks: demo.savedBooks, readingHistory: demo.readingHistory } : user
+}
+
+const apiErrorMessage = (error: unknown, fallback: string) => {
+  const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message
+  return message || fallback
+}
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
@@ -41,58 +69,47 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       isLoading: false,
 
+      authMessage: null,
+
       login: async (email: string, password: string): Promise<boolean> => {
+        set({ isLoading: true, authMessage: null })
         try {
-          set({ isLoading: true })
           const res = await authApi.login(email, password)
           const payload = res.data?.data as AuthApiResponse | undefined
           if (!payload?.token) {
-            set({ isLoading: false })
+            set({ isLoading: false, authMessage: 'Invalid email or password.' })
             return false
           }
 
-          set({ user: mapAuthUser(payload), isAuthenticated: true, isLoading: false })
+          set({ user: withDemoActivity(mapAuthUser(payload)), isAuthenticated: true, isLoading: false })
           return true
-        } catch {
-          // Fallback for local demos when API is unavailable.
-          const found = USERS.find((u) => u.email.toLowerCase() === email.toLowerCase())
-          if (found && password.length >= 4) {
-            set({ user: { ...found, token: 'demo-token-local' }, isAuthenticated: true, isLoading: false })
-            return true
-          }
-
-          set({ isLoading: false })
+        } catch (error) {
+          set({ isLoading: false, authMessage: apiErrorMessage(error, 'Invalid email or password.') })
           return false
         }
       },
 
       register: async (data: RegisterData): Promise<boolean> => {
+        set({ isLoading: true, authMessage: null })
         try {
-          set({ isLoading: true })
-          const roleMap: Record<RegisterData['role'], string> = {
-            admin: 'SUPER_ADMIN',
-            librarian: 'LIBRARY_ADMIN',
-            reader: 'INDIVIDUAL_USER',
-          }
-
           const res = await authApi.register({
             name: data.name,
             email: data.email,
             password: data.password,
-            role: roleMap[data.role],
             institution: data.institution || null,
           })
 
           const payload = res.data?.data as AuthApiResponse | undefined
           if (!payload?.token) {
-            set({ isLoading: false })
+            // 202: the Supabase project requires email confirmation before first sign-in.
+            set({ isLoading: false, authMessage: res.data?.message || 'Check your email to confirm your account.' })
             return false
           }
 
           set({ user: mapAuthUser(payload), isAuthenticated: true, isLoading: false })
           return true
-        } catch {
-          set({ isLoading: false })
+        } catch (error) {
+          set({ isLoading: false, authMessage: apiErrorMessage(error, 'Could not create your account.') })
           return false
         }
       },

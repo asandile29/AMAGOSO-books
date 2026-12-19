@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { BookOpen, Bookmark, Clock, TrendingUp, Star, Menu, BarChart2, Compass } from 'lucide-react'
-import { useAuthStore } from '../store/authStore'
+import { useAuthStore, dashboardPathForRole } from '../store/authStore'
 import { useBooksStore } from '../store/booksStore'
 import DashboardSidebar from '../components/dashboard/DashboardSidebar'
 import StatCard from '../components/dashboard/StatCard'
@@ -21,6 +21,7 @@ export default function ReaderDashboard() {
   const [mobileOpen, setMobileOpen] = useState(false)
 
   if (!isAuthenticated) return <Navigate to="/login" replace />
+  if (user?.role !== 'individual_reader') return <Navigate to={dashboardPathForRole(user!.role)} replace />
 
   const savedBooks = books.filter((b) => user?.savedBooks.includes(b.id))
   const historyBooks = books.filter((b) => user?.readingHistory.includes(b.id))

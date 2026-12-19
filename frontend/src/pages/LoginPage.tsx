@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { BookOpen, Eye, EyeOff, AlertCircle } from 'lucide-react'
-import { useAuthStore } from '../store/authStore'
+import { Eye, EyeOff, AlertCircle } from 'lucide-react'
+import { useAuthStore, dashboardPathForRole } from '../store/authStore'
 
 const DEMO_ACCOUNTS = [
-  { label: 'Admin', email: 'andisomagoso@gmail.com', role: 'admin' },
-  { label: 'Librarian', email: 'nomsa.khoza@durban.gov.za', role: 'librarian' },
-  { label: 'Reader', email: 'sipho.ndlovu@student.ukzn.ac.za', role: 'reader' },
+  { label: 'Super Admin', email: 'andisomagoso@gmail.com', role: 'amagoso_super_admin' },
+  { label: 'Staff', email: 'thandiwe.zulu@amagoso.com', role: 'amagoso_staff' },
+  { label: 'Library Admin', email: 'nomsa.khoza@durban.gov.za', role: 'library_admin' },
+  { label: 'Library User', email: 'zanele.mokoena@durban.gov.za', role: 'library_user' },
+  { label: 'Reader', email: 'sipho.ndlovu@student.ukzn.ac.za', role: 'individual_reader' },
 ]
 
 export default function LoginPage() {
@@ -26,12 +28,10 @@ export default function LoginPage() {
       // Read from store after state update
       setTimeout(() => {
         const storeUser = useAuthStore.getState().user
-        if (storeUser?.role === 'admin') navigate('/dashboard/admin')
-        else if (storeUser?.role === 'librarian') navigate('/dashboard/librarian')
-        else navigate('/dashboard/reader')
+        navigate(storeUser ? dashboardPathForRole(storeUser.role) : '/dashboard/reader')
       }, 0)
     } else {
-      setError('Invalid credentials. Try a demo account below.')
+      setError(useAuthStore.getState().authMessage || 'Invalid credentials. Try a demo account below.')
     }
   }
 
@@ -50,15 +50,10 @@ export default function LoginPage() {
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
         className="relative w-full max-w-md">
 
-        {/* Logo */}
         <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-3 group">
-            <div className="w-12 h-12 bg-gold rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform">
-              <BookOpen size={24} className="text-charcoal" />
-            </div>
-            <div className="text-left">
-              <div className="text-white font-display font-bold text-xl leading-tight">AMAGOSO</div>
-              <div className="text-gold text-xs font-sans tracking-wider">DIGITAL LIBRARY</div>
+          <Link to="/" className="inline-flex items-center group">
+            <div className="bg-[#f4efe6] rounded-lg px-3 py-2">
+              <img src="/AMBLogo.png" alt="Amagoso Books" className="h-8 w-auto" />
             </div>
           </Link>
         </div>

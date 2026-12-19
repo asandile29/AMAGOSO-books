@@ -16,8 +16,10 @@ import ContactPage from './pages/ContactPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import ReaderDashboard from './pages/ReaderDashboard'
-import LibrarianDashboard from './pages/LibrarianDashboard'
+import LibraryUserDashboard from './pages/LibraryUserDashboard'
+import LibraryAdminDashboard from './pages/LibraryAdminDashboard'
 import AdminDashboard from './pages/AdminDashboard'
+import BookReaderPage from './pages/BookReaderPage'
 
 const DASHBOARD_PATHS = ['/dashboard']
 const AUTH_PATHS = ['/login', '/register']
@@ -49,11 +51,15 @@ function Layout() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
 
-            {/* Dashboards */}
+            {/* Dashboards — one root per role (architecture.routing_rules) */}
             <Route path="/dashboard/reader" element={<ReaderDashboard />} />
             <Route path="/dashboard/reader/*" element={<ReaderDashboard />} />
-            <Route path="/dashboard/librarian" element={<LibrarianDashboard />} />
-            <Route path="/dashboard/librarian/*" element={<LibrarianDashboard />} />
+            <Route path="/dashboard/reader/read/:id" element={<BookReaderPage />} />
+            <Route path="/dashboard/library" element={<LibraryUserDashboard />} />
+            <Route path="/dashboard/library/*" element={<LibraryUserDashboard />} />
+            <Route path="/dashboard/library/read/:id" element={<BookReaderPage />} />
+            <Route path="/dashboard/library-admin" element={<LibraryAdminDashboard />} />
+            <Route path="/dashboard/library-admin/*" element={<LibraryAdminDashboard />} />
             <Route path="/dashboard/admin" element={<AdminDashboard />} />
             <Route path="/dashboard/admin/*" element={<AdminDashboard />} />
 

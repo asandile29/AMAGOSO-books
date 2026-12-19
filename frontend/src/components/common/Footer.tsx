@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { BookOpen, Mail, Phone, MapPin, Facebook, Twitter, Instagram, Linkedin } from 'lucide-react'
+import { Mail, Phone, MapPin, Facebook, Twitter, Instagram, Linkedin } from 'lucide-react'
 
 export default function Footer() {
   return (
@@ -8,14 +8,8 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 mb-12">
           {/* Brand */}
           <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-9 h-9 bg-gold rounded-lg flex items-center justify-center">
-                <BookOpen size={20} className="text-charcoal" />
-              </div>
-              <div>
-                <div className="text-white font-display font-bold text-base leading-tight">AMAGOSO HOLDINGS</div>
-                <div className="text-gold text-xs font-sans tracking-wider">DIGITAL LIBRARY</div>
-              </div>
+            <div className="inline-flex items-center bg-white/95 rounded-lg px-3 py-2 mb-4">
+              <img src="/AMBLogo.png" alt="Amagoso Books" className="h-8 w-auto" />
             </div>
             <p className="text-sm font-body leading-relaxed text-charcoal-400 mb-5">
               Preserving and celebrating African indigenous literature across all 11 South African official languages. Rooted in knowledge, growing Africa's stories.

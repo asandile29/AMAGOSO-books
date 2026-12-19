@@ -1,14 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { BookOpen, Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import { useAuthStore } from '../store/authStore'
-import type { UserRole } from '../types'
-
-const ROLES: { value: UserRole; label: string; desc: string }[] = [
-  { value: 'reader', label: 'Reader', desc: 'Browse and read books' },
-  { value: 'librarian', label: 'Librarian', desc: 'Manage a library collection' },
-]
 
 export default function RegisterPage() {
   const [name, setName] = useState('')
@@ -16,17 +10,16 @@ export default function RegisterPage() {
   const [institution, setInstitution] = useState('')
   const [password, setPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
-  const [role, setRole] = useState<UserRole>('reader')
+  const [notice, setNotice] = useState('')
   const { register, isLoading } = useAuthStore()
   const navigate = useNavigate()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const ok = await register({ name, email, password, role, institution })
-    if (ok) {
-      if (role === 'librarian') navigate('/dashboard/librarian')
-      else navigate('/dashboard/reader')
-    }
+    setNotice('')
+    const ok = await register({ name, email, password, role: 'individual_reader', institution })
+    if (ok) navigate('/dashboard/reader')
+    else setNotice(useAuthStore.getState().authMessage || 'Could not create your account.')
   }
 
   return (
@@ -38,13 +31,9 @@ export default function RegisterPage() {
         className="relative w-full max-w-lg">
 
         <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-3 group">
-            <div className="w-12 h-12 bg-gold rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform">
-              <BookOpen size={24} className="text-charcoal" />
-            </div>
-            <div className="text-left">
-              <div className="text-white font-display font-bold text-xl leading-tight">AMAGOSO</div>
-              <div className="text-gold text-xs font-sans tracking-wider">DIGITAL LIBRARY</div>
+          <Link to="/" className="inline-flex items-center group">
+            <div className="bg-[#f4efe6] rounded-lg px-3 py-2">
+              <img src="/AMBLogo.png" alt="Amagoso Books" className="h-8 w-auto" />
             </div>
           </Link>
         </div>
@@ -54,26 +43,18 @@ export default function RegisterPage() {
           <div className="p-8">
             <h1 className="font-display font-bold text-charcoal text-2xl mb-1">Create your account</h1>
             <p className="text-charcoal-400 font-sans text-sm mb-6">Join the AMAGOSO digital library community</p>
+            <p className="bg-gold/5 border border-gold/20 rounded-xl px-4 py-3 text-xs font-sans text-charcoal-500 mb-6">
+              Signing up for a library or institution?{' '}
+              <Link to="/libraries" className="text-gold font-semibold hover:underline">Talk to our team</Link> instead — institutional accounts are set up by AMAGOSO staff.
+            </p>
+
+            {notice && (
+              <div role="status" className="mb-4 rounded-xl border border-gold/30 bg-gold/5 px-4 py-3 text-sm font-sans text-charcoal-600">
+                {notice}
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Role selection */}
-              <div>
-                <label className="text-charcoal-600 text-xs font-sans font-semibold block mb-2">I am a...</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {ROLES.map((r) => (
-                    <button key={r.value} type="button" onClick={() => setRole(r.value)}
-                      className={`p-3 rounded-xl border-2 text-center transition-all ${
-                        role === r.value
-                          ? 'border-gold bg-gold/5'
-                          : 'border-charcoal-100 hover:border-charcoal-200'
-                      }`}>
-                      <div className={`text-xs font-sans font-semibold ${role === r.value ? 'text-gold-700' : 'text-charcoal'}`}>{r.label}</div>
-                      <div className="text-charcoal-400 text-xs font-sans mt-0.5 leading-tight">{r.desc}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-charcoal-600 text-xs font-sans font-semibold block mb-1.5">Full Name *</label>
@@ -91,9 +72,9 @@ export default function RegisterPage() {
 
               <div>
                 <label className="text-charcoal-600 text-xs font-sans font-semibold block mb-1.5">
-                  Institution {role !== 'reader' ? '*' : '(optional)'}
+                  Institution (optional)
                 </label>
-                <input type="text" required={role !== 'reader'} value={institution} onChange={(e) => setInstitution(e.target.value)}
+                <input type="text" value={institution} onChange={(e) => setInstitution(e.target.value)}
                   placeholder="Library, university, school..."
                   className="w-full border-2 border-charcoal-100 rounded-xl px-4 py-3 text-sm font-sans focus:outline-none focus:border-gold transition-colors" />
               </div>
@@ -103,7 +84,7 @@ export default function RegisterPage() {
                 <div className="relative">
                   <input type={showPw ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)}
                     placeholder="Minimum 6 characters"
-                    minLength={6}
+                    minLength={8}
                     className="w-full border-2 border-charcoal-100 rounded-xl px-4 py-3 pr-11 text-sm font-sans focus:outline-none focus:border-gold transition-colors" />
                   <button type="button" onClick={() => setShowPw(!showPw)}
                     className="absolute right-3.5 top-1/2 -translate-y-1/2 text-charcoal-300 hover:text-charcoal transition-colors">

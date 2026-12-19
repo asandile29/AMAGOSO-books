@@ -1,4 +1,5 @@
 using AmagosoDL.Api.Models;
+using AmagosoDL.Api.Models.Supabase;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -90,5 +91,33 @@ public static class DatabaseSeeder
 
         db.AccountUsers.AddRange(users);
         await db.SaveChangesAsync();
+
+        // Real Postgres populates books_public from the Books table via a DB view; the InMemory
+        // demo fallback has no view support, so seed the same rows directly for local/offline use.
+        if (!db.Database.IsNpgsql() && !await db.BooksPublic.AnyAsync())
+        {
+            var demoBooks = SeedData.Books.Select(book => new BooksPublicViewEntity
+            {
+                Id = Guid.NewGuid(),
+                Title = book.Title,
+                AuthorName = book.Author,
+                Description = book.Description,
+                CoverUrl = $"/book-covers/{book.Id}.svg",
+                Isbn = book.Isbn,
+                Publisher = book.Publisher,
+                PublicationYear = book.PublicationYear,
+                Language = book.Language,
+                Genre = book.Genre,
+                Status = "published",
+                IsFeatured = book.Featured,
+                IsNew = book.PublicationYear >= 2022,
+                IsPopular = book.RatingCount >= 200,
+                PublishedAt = new DateTime(book.PublicationYear, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                CreatedAt = new DateTime(book.PublicationYear, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            });
+
+            db.BooksPublic.AddRange(demoBooks);
+            await db.SaveChangesAsync();
+        }
     }
 }

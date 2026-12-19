@@ -4,20 +4,28 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "db:seed-sql": "node scripts/generate-seed-sql.mjs",
+    "db:setup": "node scripts/db-setup.mjs"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.116.0",
+    "axios": "^1.6.0",
+    "framer-motion": "^11.0.0",
+    "lucide-react": "^0.344.0",
+    "next": "14.2.35",
+    "pg": "^8.12.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.22.0",
-    "framer-motion": "^11.0.0",
-    "zustand": "^4.5.0",
-    "axios": "^1.6.0",
-    "lucide-react": "^0.344.0"
+    "zustand": "^4.5.0"
   },
   "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/pg": "^8.11.10",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
     "@vitejs/plugin-react": "^4.2.0",

@@ -7,6 +7,7 @@ interface NavItem {
   icon: React.ElementType
   label: string
   path: string
+  superAdminOnly?: boolean
 }
 
 interface DashboardSidebarProps {
@@ -30,12 +31,8 @@ export default function DashboardSidebar({ navItems, mobileOpen, onClose }: Dash
       {/* Logo */}
       <div className="px-5 py-5 border-b border-white/10 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2.5">
-          <div className="w-8 h-8 bg-gold rounded-lg flex items-center justify-center">
-            <BookOpen size={16} className="text-charcoal" />
-          </div>
-          <div>
-            <div className="text-white font-display font-bold text-sm leading-none">AMAGOSO</div>
-            <div className="text-gold text-xs font-sans tracking-wider">LIBRARY</div>
+          <div className="bg-[#f4efe6] rounded-md px-2 py-1.5">
+            <img src="/AMBLogo.png" alt="Amagoso Books" className="h-5 w-auto" />
           </div>
         </Link>
         {onClose && (
@@ -53,7 +50,7 @@ export default function DashboardSidebar({ navItems, mobileOpen, onClose }: Dash
           </div>
           <div className="overflow-hidden">
             <div className="text-white font-sans font-semibold text-sm truncate">{user?.name}</div>
-            <div className="text-charcoal-400 text-xs font-sans capitalize">{user?.role}</div>
+            <div className="text-charcoal-400 text-xs font-sans capitalize">{user?.role.replace(/_/g, ' ')}</div>
           </div>
         </div>
       </div>

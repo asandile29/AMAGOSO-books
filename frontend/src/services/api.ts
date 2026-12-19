@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-const baseURL = import.meta.env.VITE_API_URL || '/api'
+const baseURL = process.env.NEXT_PUBLIC_API_URL || '/api'
 
 const api = axios.create({
   baseURL,
@@ -9,6 +9,10 @@ const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
+  if (typeof window === 'undefined') {
+    return config
+  }
+
   const stored = localStorage.getItem('amagoso-auth')
   if (stored) {
     try {
@@ -22,7 +26,7 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (typeof window !== 'undefined' && error.response?.status === 401) {
       localStorage.removeItem('amagoso-auth')
     }
     return Promise.reject(error)

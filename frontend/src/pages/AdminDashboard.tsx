@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { BarChart2, Users, BookOpen, Building2, ScrollText, DollarSign, TrendingUp, Globe, Menu, Settings, Bell, Languages, LayoutGrid, LifeBuoy, ReceiptText } from 'lucide-react'
-import { useAuthStore } from '../store/authStore'
+import { useAuthStore, dashboardPathForRole } from '../store/authStore'
 import { useBooksStore } from '../store/booksStore'
 import { LIBRARIES } from '../data/seed'
 import DashboardSidebar from '../components/dashboard/DashboardSidebar'
@@ -22,8 +22,8 @@ const NAV = [
   { icon: TrendingUp, label: 'Analytics', path: '/dashboard/admin/analytics' },
   { icon: LifeBuoy, label: 'Support', path: '/dashboard/admin/support' },
   { icon: Settings, label: 'Staff', path: '/dashboard/admin/staff' },
-  { icon: Settings, label: 'Audit Logs', path: '/dashboard/admin/audit-logs' },
-  { icon: Settings, label: 'Settings', path: '/dashboard/admin/settings' },
+  { icon: Settings, label: 'Audit Logs', path: '/dashboard/admin/audit-logs', superAdminOnly: true },
+  { icon: Settings, label: 'Settings', path: '/dashboard/admin/settings', superAdminOnly: true },
 ]
 
 const REVENUE_MONTHS = [
@@ -42,13 +42,16 @@ export default function AdminDashboard() {
   const [mobileOpen, setMobileOpen] = useState(false)
 
   if (!isAuthenticated) return <Navigate to="/login" replace />
-  if (user?.role !== 'admin') return <Navigate to="/dashboard/reader" replace />
+  if (user?.role !== 'amagoso_staff' && user?.role !== 'amagoso_super_admin') return <Navigate to={dashboardPathForRole(user!.role)} replace />
+
+  const isSuperAdmin = user?.role === 'amagoso_super_admin'
+  const visibleNav = NAV.filter((item) => !item.superAdminOnly || isSuperAdmin)
 
   const maxRev = Math.max(...REVENUE_MONTHS.map((m) => m.value))
 
   return (
     <div className="flex min-h-screen bg-charcoal-50">
-      <DashboardSidebar navItems={NAV} mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <DashboardSidebar navItems={visibleNav} mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
 
       <main className="flex-1 overflow-y-auto">
         {/* Top bar */}
