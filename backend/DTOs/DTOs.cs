@@ -32,39 +32,39 @@ public record MeDto(Guid Id, string Email, string? FirstName, string? LastName, 
 public record MyLibraryAccessDto(Guid LibraryId, string LibraryName, DateTime? SubscriptionEndsOn);
 
 public record UpdateProfileRequest(
-    [property: StringLength(80)] string? FirstName,
-    [property: StringLength(80)] string? LastName,
-    [property: StringLength(30), RegularExpression(@"^[0-9+()\-\s]*$", ErrorMessage = "Phone may contain digits, spaces, + ( ) and - only.")] string? Phone);
+    [StringLength(80)] string? FirstName,
+    [StringLength(80)] string? LastName,
+    [StringLength(30), RegularExpression(@"^[0-9+()\-\s]*$", ErrorMessage = "Phone may contain digits, spaces, + ( ) and - only.")] string? Phone);
 
 public record MyBookDto(BookSummaryDto Book, string Via, DateTime? AcquiredAt, decimal ProgressPercentage, int? CurrentPage, int? TotalPages, DateTime? LastReadAt);
 public record PurchaseDto(Guid PaymentId, string Reference, Guid? BookId, string? BookTitle, decimal Amount, string Currency, string Status, DateTime CreatedAt, DateTime? PaidAt);
 public record ProgressDto(Guid BookId, decimal ProgressPercentage, int? CurrentPage, int? TotalPages, DateTime? LastReadAt);
-public record SaveProgressRequest([property: Range(1, 100000)] int CurrentPage, [property: Range(1, 100000)] int TotalPages, [property: Range(0, 86400)] int? SecondsRead);
+public record SaveProgressRequest([Range(1, 100000)] int CurrentPage, [Range(1, 100000)] int TotalPages, [Range(0, 86400)] int? SecondsRead);
 public record BookmarkDto(Guid Id, Guid BookId, string BookTitle, int? PageNumber, string? Note, DateTime CreatedAt);
-public record CreateBookmarkRequest([property: Range(1, 100000)] int PageNumber, [property: StringLength(500)] string? Note);
+public record CreateBookmarkRequest([Range(1, 100000)] int PageNumber, [StringLength(500)] string? Note);
 public record HistoryDto(Guid Id, Guid BookId, string BookTitle, string? CoverUrl, DateTime StartedAt, DateTime? EndedAt, int DurationSeconds, bool Completed);
 public record ReadSessionDto(Guid BookId, string Title, string Url, DateTime ExpiresAt, string Via, ProgressDto? Progress);
 public record NotificationDto(Guid Id, string Title, string? Body, string? Link, DateTime? ReadAt, DateTime CreatedAt);
 
 // ---------------------------------------------------------------- payments
-public record StartBookPurchaseRequest([property: Required] Guid BookId);
-public record StartSubscriptionRequest([property: Required] Guid PlanId);
-public record DevCompleteRequest([property: Required] string Reference, [property: Required, RegularExpression("^(successful|failed|cancelled)$")] string Outcome);
+public record StartBookPurchaseRequest([Required] Guid BookId);
+public record StartSubscriptionRequest([Required] Guid PlanId);
+public record DevCompleteRequest([Required] string Reference, [Required, RegularExpression("^(successful|failed|cancelled)$")] string Outcome);
 
 // ---------------------------------------------------------------- library admin
 public record LibraryProfileDto(Guid Id, string Name, string? Email, string? Phone, string? Province, string? City, string? Address, string Status, DateTime CreatedAt);
 public record UpdateLibraryRequest(
-    [property: Required, StringLength(160, MinimumLength = 2)] string Name,
-    [property: EmailAddress, StringLength(160)] string? Email,
-    [property: StringLength(30)] string? Phone,
-    [property: StringLength(60)] string? Province,
-    [property: StringLength(80)] string? City,
-    [property: StringLength(250)] string? Address);
+    [Required, StringLength(160, MinimumLength = 2)] string Name,
+    [EmailAddress, StringLength(160)] string? Email,
+    [StringLength(30)] string? Phone,
+    [StringLength(60)] string? Province,
+    [StringLength(80)] string? City,
+    [StringLength(250)] string? Address);
 public record MemberDto(Guid MembershipId, Guid UserId, string Name, string Email, string Role, string Status, DateTime JoinedAt, DateTime? LastReadAt);
-public record InviteMemberRequest([property: Required, EmailAddress, StringLength(160)] string Email,
-    [property: StringLength(80)] string? FirstName, [property: StringLength(80)] string? LastName);
+public record InviteMemberRequest([Required, EmailAddress, StringLength(160)] string Email,
+    [StringLength(80)] string? FirstName, [StringLength(80)] string? LastName);
 public record InvitationDto(Guid Id, string Email, string Status, DateTime ExpiresAt, DateTime CreatedAt);
-public record SetStatusRequest([property: Required, RegularExpression("^(active|suspended|inactive)$")] string Status);
+public record SetStatusRequest([Required, RegularExpression("^(active|suspended|inactive)$")] string Status);
 public record SubscriptionDto(Guid Id, string PlanName, string Status, DateTime? StartDate, DateTime? EndDate, int? MaxUsers, decimal Price, string Currency, string BillingInterval);
 public record LibrarySubscriptionOverviewDto(SubscriptionDto? Current, int MemberCount, int? MemberLimit, IReadOnlyList<PurchaseDto> Payments, IReadOnlyList<PlanDto> AvailablePlans);
 public record ActivityDto(Guid UserId, string MemberName, Guid BookId, string BookTitle, DateTime StartedAt, int DurationSeconds, bool Completed);
@@ -79,24 +79,24 @@ public record AdminBookDto(Guid Id, string Title, string? AuthorName, string? De
     IReadOnlyList<Guid> CollectionIds, DateTime CreatedAt, DateTime UpdatedAt, DateTime? PublishedAt);
 
 public record UpsertBookRequest(
-    [property: Required, StringLength(250, MinimumLength = 1)] string Title,
-    [property: StringLength(200)] string? AuthorName,
-    [property: StringLength(5000)] string? Description,
-    [property: StringLength(20), RegularExpression(@"^[0-9Xx\-]*$", ErrorMessage = "ISBN may contain digits, X and hyphens only.")] string? Isbn,
-    [property: StringLength(200)] string? Publisher,
-    [property: Range(1000, 2100)] int? PublicationYear,
+    [Required, StringLength(250, MinimumLength = 1)] string Title,
+    [StringLength(200)] string? AuthorName,
+    [StringLength(5000)] string? Description,
+    [StringLength(20), RegularExpression(@"^[0-9Xx\-]*$", ErrorMessage = "ISBN may contain digits, X and hyphens only.")] string? Isbn,
+    [StringLength(200)] string? Publisher,
+    [Range(1000, 2100)] int? PublicationYear,
     Guid? LanguageId,
     Guid? GenreId,
-    [property: Range(typeof(decimal), "0", "100000")] decimal? Price,
+    [Range(typeof(decimal), "0", "100000")] decimal? Price,
     bool IsFeatured,
     bool IsNew,
     bool IsPopular,
     IReadOnlyList<Guid>? CollectionIds);
 
-public record SetBookStatusRequest([property: Required, RegularExpression("^(draft|published|archived)$")] string Status);
-public record UpsertLookupRequest([property: Required, StringLength(80, MinimumLength = 1)] string Name, [property: StringLength(10)] string? Code,
-    [property: StringLength(500)] string? Description, bool IsActive = true);
-public record UpsertCollectionRequest([property: Required, StringLength(120, MinimumLength = 1)] string Name, [property: StringLength(1000)] string? Description,
+public record SetBookStatusRequest([Required, RegularExpression("^(draft|published|archived)$")] string Status);
+public record UpsertLookupRequest([Required, StringLength(80, MinimumLength = 1)] string Name, [StringLength(10)] string? Code,
+    [StringLength(500)] string? Description, bool IsActive = true);
+public record UpsertCollectionRequest([Required, StringLength(120, MinimumLength = 1)] string Name, [StringLength(1000)] string? Description,
     bool IsFeatured, bool IsActive, IReadOnlyList<Guid>? BookIds);
 
 public record AdminUserDto(Guid Id, string Email, string Name, string Role, string Status, string? Phone, DateTime CreatedAt,
@@ -106,17 +106,17 @@ public record UserMembershipDto(Guid LibraryId, string LibraryName, string Role,
 public record AdminLibraryDto(Guid Id, string Name, string? Email, string? Phone, string? Province, string? City, string? Address, string Status,
     int MemberCount, SubscriptionDto? Subscription, DateTime CreatedAt);
 public record CreateLibraryRequest(
-    [property: Required, StringLength(160, MinimumLength = 2)] string Name,
-    [property: EmailAddress, StringLength(160)] string? Email,
-    [property: StringLength(30)] string? Phone,
-    [property: StringLength(60)] string? Province,
-    [property: StringLength(80)] string? City,
-    [property: StringLength(250)] string? Address,
-    [property: EmailAddress, StringLength(160)] string? AdminEmail,
-    [property: StringLength(80)] string? AdminFirstName,
-    [property: StringLength(80)] string? AdminLastName);
-public record SetLibraryStatusRequest([property: Required, RegularExpression("^(active|suspended|pending|inactive|rejected)$")] string Status);
-public record GrantSubscriptionRequest([property: Required] Guid PlanId, [property: Required] DateTime StartDate, [property: Required] DateTime EndDate);
+    [Required, StringLength(160, MinimumLength = 2)] string Name,
+    [EmailAddress, StringLength(160)] string? Email,
+    [StringLength(30)] string? Phone,
+    [StringLength(60)] string? Province,
+    [StringLength(80)] string? City,
+    [StringLength(250)] string? Address,
+    [EmailAddress, StringLength(160)] string? AdminEmail,
+    [StringLength(80)] string? AdminFirstName,
+    [StringLength(80)] string? AdminLastName);
+public record SetLibraryStatusRequest([Required, RegularExpression("^(active|suspended|pending|inactive|rejected)$")] string Status);
+public record GrantSubscriptionRequest([Required] Guid PlanId, [Required] DateTime StartDate, [Required] DateTime EndDate);
 
 public record TransactionDto(Guid Id, string? Reference, string? Purpose, string Status, decimal Amount, string Currency, string? Provider,
     string? ProviderPaymentId, string? FailureReason, Guid? UserId, string? UserEmail, Guid? LibraryId, string? LibraryName,
@@ -131,14 +131,14 @@ public record PlatformReportDto(int TotalBooks, int PublishedBooks, int DraftBoo
 public record RevenuePointDto(string Month, decimal BookSales, decimal Subscriptions);
 
 // ---------------------------------------------------------------- super admin
-public record CreateStaffRequest([property: Required, EmailAddress, StringLength(160)] string Email,
-    [property: Required, StringLength(80)] string FirstName, [property: StringLength(80)] string? LastName,
-    [property: Required, RegularExpression("^(AMAGOSO_STAFF|SUPER_ADMIN)$")] string Role, IReadOnlyList<string>? Permissions);
-public record SetRoleRequest([property: Required, RegularExpression("^(SUPER_ADMIN|AMAGOSO_STAFF|LIBRARY_ADMIN|LIBRARY_USER|INDIVIDUAL_USER)$")] string Role);
-public record SetPermissionsRequest([property: Required] IReadOnlyList<string> Permissions);
-public record UpsertPlanRequest([property: Required, StringLength(80, MinimumLength = 2)] string Name, [property: StringLength(500)] string? Description,
-    [property: Required, RegularExpression("^(individual|library)$")] string Type, [property: Range(typeof(decimal), "0", "1000000")] decimal Price,
-    [property: Required, RegularExpression("^(monthly|yearly)$")] string BillingInterval, [property: Range(1, 1000000)] int? MaxUsers, bool IsActive);
+public record CreateStaffRequest([Required, EmailAddress, StringLength(160)] string Email,
+    [Required, StringLength(80)] string FirstName, [StringLength(80)] string? LastName,
+    [Required, RegularExpression("^(AMAGOSO_STAFF|SUPER_ADMIN)$")] string Role, IReadOnlyList<string>? Permissions);
+public record SetRoleRequest([Required, RegularExpression("^(SUPER_ADMIN|AMAGOSO_STAFF|LIBRARY_ADMIN|LIBRARY_USER|INDIVIDUAL_USER)$")] string Role);
+public record SetPermissionsRequest([Required] IReadOnlyList<string> Permissions);
+public record UpsertPlanRequest([Required, StringLength(80, MinimumLength = 2)] string Name, [StringLength(500)] string? Description,
+    [Required, RegularExpression("^(individual|library)$")] string Type, [Range(typeof(decimal), "0", "1000000")] decimal Price,
+    [Required, RegularExpression("^(monthly|yearly)$")] string BillingInterval, [Range(1, 1000000)] int? MaxUsers, bool IsActive);
 public record SettingDto(string Key, string Value, DateTime UpdatedAt);
-public record UpsertSettingRequest([property: Required, StringLength(4000)] string Value);
+public record UpsertSettingRequest([Required, StringLength(4000)] string Value);
 public record SystemHealthDto(string Status, bool Database, bool StorageConfigured, string PaymentProvider, bool PaymentsConfigured, string Environment, DateTime ServerTimeUtc);

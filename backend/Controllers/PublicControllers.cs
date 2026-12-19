@@ -41,14 +41,16 @@ public class CatalogueController(ICatalogueService catalogue, IAppUserContext cu
 
 [ApiController]
 [Route("api/health")]
-[AllowAnonymous]
 public class HealthController(Data.AppDbContext db, Microsoft.Extensions.Options.IOptions<Integrations.SupabaseOptions> supabase,
     Microsoft.Extensions.Options.IOptions<Integrations.PaymentOptions> payments, IWebHostEnvironment env) : ControllerBase
 {
+    // [AllowAnonymous] is per action on purpose: on the class it would override the SuperAdmin policy below.
     [HttpGet]
+    [AllowAnonymous]
     public IActionResult Live() => Ok(new { status = "Healthy" });
 
     [HttpGet("ready")]
+    [AllowAnonymous]
     public async Task<IActionResult> Ready(CancellationToken ct)
     {
         var dbOk = await CanConnect(ct);
