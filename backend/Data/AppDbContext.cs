@@ -1,354 +1,199 @@
-using AmagosoDL.Api.Models;
-using AmagosoDL.Api.Models.Supabase;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using AmagosoDL.Api.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace AmagosoDL.Api.Data;
 
+/// <summary>
+/// Maps the live Supabase schema. Never call EnsureCreated/Migrate against it:
+/// schema changes are SQL migrations in /supabase/migrations.
+/// </summary>
 public class AppDbContext : DbContext
 {
-    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+    public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<Library> Libraries => Set<Library>();
+    public DbSet<LibraryMember> LibraryMembers => Set<LibraryMember>();
+    public DbSet<Language> Languages => Set<Language>();
+    public DbSet<Genre> Genres => Set<Genre>();
+    public DbSet<Book> Books => Set<Book>();
+    public DbSet<Collection> Collections => Set<Collection>();
+    public DbSet<CollectionBook> CollectionBooks => Set<CollectionBook>();
+    public DbSet<Plan> Plans => Set<Plan>();
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<BookEntitlement> BookEntitlements => Set<BookEntitlement>();
+    public DbSet<ReadingProgress> ReadingProgress => Set<ReadingProgress>();
+    public DbSet<Bookmark> Bookmarks => Set<Bookmark>();
+    public DbSet<ReadingHistory> ReadingHistory => Set<ReadingHistory>();
+    public DbSet<LibraryInvitation> LibraryInvitations => Set<LibraryInvitation>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<StaffPermission> StaffPermissions => Set<StaffPermission>();
+    public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    protected override void OnModelCreating(ModelBuilder b)
     {
+        var npgsql = Database.IsNpgsql();
+        if (npgsql)
+        {
+            b.HasPostgresEnum<UserRole>("public", "user_role");
+            b.HasPostgresEnum<UserStatus>("public", "user_status");
+            b.HasPostgresEnum<BookStatus>("public", "book_status");
+            b.HasPostgresEnum<LibraryStatus>("public", "library_status");
+            b.HasPostgresEnum<MemberRole>("public", "member_role");
+            b.HasPostgresEnum<SubscriptionStatus>("public", "subscription_status");
+            b.HasPostgresEnum<PaymentStatus>("public", "payment_status");
+            b.HasPostgresEnum<PlanType>("public", "plan_type");
+            b.HasPostgresEnum<BillingInterval>("public", "billing_interval");
+        }
+
+        b.Entity<AppUser>(e =>
+        {
+            e.ToTable("users", "public");
+            e.Ignore(x => x.FullName);
+            e.HasMany(x => x.Memberships).WithOne(x => x.User).HasForeignKey(x => x.UserId);
+        });
+        b.Entity<Library>(e =>
+        {
+            e.ToTable("libraries", "public");
+            e.HasMany(x => x.Members).WithOne(x => x.Library).HasForeignKey(x => x.LibraryId);
+            e.HasMany(x => x.Subscriptions).WithOne(x => x.Library).HasForeignKey(x => x.LibraryId);
+        });
+        b.Entity<LibraryMember>().ToTable("library_members", "public");
+        b.Entity<Language>().ToTable("languages", "public");
+        b.Entity<Genre>().ToTable("genres", "public");
+        b.Entity<Book>(e =>
+        {
+            e.ToTable("books", "public");
+            e.Property(x => x.Price).HasPrecision(10, 2);
+            e.HasOne(x => x.Language).WithMany().HasForeignKey(x => x.LanguageId);
+            e.HasOne(x => x.Genre).WithMany().HasForeignKey(x => x.GenreId);
+        });
+        b.Entity<Collection>(e =>
+        {
+            e.ToTable("collections", "public");
+            e.HasMany(x => x.Books).WithOne(x => x.Collection).HasForeignKey(x => x.CollectionId);
+        });
+        b.Entity<CollectionBook>(e =>
+        {
+            e.ToTable("collection_books", "public");
+            e.HasOne(x => x.Book).WithMany(x => x.CollectionBooks).HasForeignKey(x => x.BookId);
+        });
+        b.Entity<Plan>(e =>
+        {
+            e.ToTable("plans", "public");
+            e.Property(x => x.Price).HasPrecision(10, 2);
+        });
+        b.Entity<Subscription>(e =>
+        {
+            e.ToTable("subscriptions", "public");
+            e.HasOne(x => x.Plan).WithMany().HasForeignKey(x => x.PlanId);
+        });
+        b.Entity<Payment>(e =>
+        {
+            e.ToTable("payments", "public");
+            e.Property(x => x.Amount).HasPrecision(10, 2);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId);
+            e.HasOne(x => x.Library).WithMany().HasForeignKey(x => x.LibraryId);
+            e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId);
+        });
+        b.Entity<BookEntitlement>(e =>
+        {
+            e.ToTable("book_entitlements", "public");
+            e.HasIndex(x => new { x.UserId, x.BookId }).IsUnique();
+            e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId);
+        });
+        b.Entity<ReadingProgress>(e =>
+        {
+            e.ToTable("reading_progress", "public");
+            e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId);
+        });
+        b.Entity<Bookmark>(e =>
+        {
+            e.ToTable("bookmarks", "public");
+            e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId);
+        });
+        b.Entity<ReadingHistory>(e =>
+        {
+            e.ToTable("reading_history", "public");
+            e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId);
+        });
+        b.Entity<LibraryInvitation>().ToTable("library_invitations", "public");
+        b.Entity<Notification>().ToTable("notifications", "public");
+        b.Entity<StaffPermission>(e =>
+        {
+            e.ToTable("staff_permissions", "public");
+            e.HasKey(x => new { x.UserId, x.Permission });
+        });
+        b.Entity<PlatformSetting>(e =>
+        {
+            e.ToTable("platform_settings", "public");
+            e.HasKey(x => x.Key);
+            if (npgsql) e.Property(x => x.Value).HasColumnType("jsonb");
+        });
+        b.Entity<AuditLog>(e =>
+        {
+            e.ToTable("audit_logs", "public");
+            // ip_address's column type is unconfirmed (text vs inet), so it is not written by the API.
+            e.Ignore(x => x.IpAddress);
+        });
+
+        ApplySnakeCaseColumnNames(b);
     }
 
-    public DbSet<Organisation> Organisations => Set<Organisation>();
-    public DbSet<AccountUser> AccountUsers => Set<AccountUser>();
-
-    public DbSet<UserEntity> Users => Set<UserEntity>();
-    public DbSet<LibraryEntity> Libraries => Set<LibraryEntity>();
-    public DbSet<LibraryMemberEntity> LibraryMembers => Set<LibraryMemberEntity>();
-    public DbSet<PlanEntity> Plans => Set<PlanEntity>();
-    public DbSet<SubscriptionEntity> Subscriptions => Set<SubscriptionEntity>();
-    public DbSet<PaymentEntity> Payments => Set<PaymentEntity>();
-    public DbSet<InvoiceEntity> Invoices => Set<InvoiceEntity>();
-    public DbSet<LanguageEntity> Languages => Set<LanguageEntity>();
-    public DbSet<GenreEntity> Genres => Set<GenreEntity>();
-    public DbSet<BookEntity> Books => Set<BookEntity>();
-    public DbSet<CollectionEntity> Collections => Set<CollectionEntity>();
-    public DbSet<CollectionBookEntity> CollectionBooks => Set<CollectionBookEntity>();
-    public DbSet<BookLicenceEntity> BookLicences => Set<BookLicenceEntity>();
-    public DbSet<ReadingProgressEntity> ReadingProgress => Set<ReadingProgressEntity>();
-    public DbSet<BookmarkEntity> Bookmarks => Set<BookmarkEntity>();
-    public DbSet<ReadingHistoryEntity> ReadingHistory => Set<ReadingHistoryEntity>();
-    public DbSet<SupportTicketEntity> SupportTickets => Set<SupportTicketEntity>();
-    public DbSet<AuditLogEntity> AuditLogs => Set<AuditLogEntity>();
-    public DbSet<BooksPublicViewEntity> BooksPublic => Set<BooksPublicViewEntity>();
-
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        base.OnModelCreating(modelBuilder);
-
-        modelBuilder.Entity<Organisation>()
-            .HasIndex(x => x.Name)
-            .IsUnique();
-
-        modelBuilder.Entity<AccountUser>()
-            .HasIndex(x => x.Email)
-            .IsUnique();
-
-        modelBuilder.Entity<AccountUser>()
-            .HasIndex(x => x.Username)
-            .IsUnique();
-
-        modelBuilder.Entity<AccountUser>()
-            .HasIndex(x => new { x.OrganisationId, x.Role });
-
-        modelBuilder.Entity<UserEntity>(entity =>
-        {
-            entity.ToTable("users", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.Email).HasColumnName("email");
-            entity.Property(x => x.FirstName).HasColumnName("first_name");
-            entity.Property(x => x.LastName).HasColumnName("last_name");
-            entity.Property(x => x.Role).HasColumnName("role").HasConversion(EnumConverters.SnakeCaseEnum<UserRole>());
-            entity.Property(x => x.Status).HasColumnName("status").HasConversion(EnumConverters.SnakeCaseEnum<UserStatus>());
-            entity.Property(x => x.LibraryId).HasColumnName("library_id");
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-            entity.Property(x => x.UpdatedAt).HasColumnName("updated_at");
-        });
-
-        modelBuilder.Entity<LibraryEntity>(entity =>
-        {
-            entity.ToTable("libraries", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.Name).HasColumnName("name");
-            entity.Property(x => x.Location).HasColumnName("location");
-            entity.Property(x => x.Province).HasColumnName("province");
-            entity.Property(x => x.Status).HasColumnName("status").HasConversion(EnumConverters.SnakeCaseEnum<LibraryStatus>());
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-            entity.Property(x => x.UpdatedAt).HasColumnName("updated_at");
-        });
-
-        modelBuilder.Entity<LibraryMemberEntity>(entity =>
-        {
-            entity.ToTable("library_members", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.LibraryId).HasColumnName("library_id");
-            entity.Property(x => x.UserId).HasColumnName("user_id");
-            entity.Property(x => x.Role).HasColumnName("role").HasConversion(EnumConverters.SnakeCaseEnum<MemberRole>());
-            entity.Property(x => x.Status).HasColumnName("status").HasConversion(EnumConverters.SnakeCaseEnum<UserStatus>());
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-            entity.HasOne(x => x.Library).WithMany(x => x.LibraryMembers).HasForeignKey(x => x.LibraryId);
-            entity.HasOne(x => x.User).WithMany(x => x.LibraryMembers).HasForeignKey(x => x.UserId);
-        });
-
-        modelBuilder.Entity<PlanEntity>(entity =>
-        {
-            entity.ToTable("plans", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.Name).HasColumnName("name");
-            entity.Property(x => x.PlanType).HasColumnName("plan_type").HasConversion(EnumConverters.SnakeCaseEnum<PlanType>());
-            entity.Property(x => x.BillingInterval).HasColumnName("billing_interval").HasConversion(EnumConverters.SnakeCaseEnum<BillingInterval>());
-            entity.Property(x => x.Price).HasColumnName("price");
-            entity.Property(x => x.IsActive).HasColumnName("is_active");
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-        });
-
-        modelBuilder.Entity<SubscriptionEntity>(entity =>
-        {
-            entity.ToTable("subscriptions", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.UserId).HasColumnName("user_id");
-            entity.Property(x => x.LibraryId).HasColumnName("library_id");
-            entity.Property(x => x.PlanId).HasColumnName("plan_id");
-            entity.Property(x => x.Status).HasColumnName("status").HasConversion(EnumConverters.SnakeCaseEnum<SubscriptionStatus>());
-            entity.Property(x => x.StartsAt).HasColumnName("starts_at");
-            entity.Property(x => x.EndsAt).HasColumnName("ends_at");
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-            entity.HasOne(x => x.User).WithMany(x => x.Subscriptions).HasForeignKey(x => x.UserId);
-            entity.HasOne(x => x.Library).WithMany(x => x.Subscriptions).HasForeignKey(x => x.LibraryId);
-            entity.HasOne(x => x.Plan).WithMany(x => x.Subscriptions).HasForeignKey(x => x.PlanId);
-        });
-
-        modelBuilder.Entity<PaymentEntity>(entity =>
-        {
-            entity.ToTable("payments", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.UserId).HasColumnName("user_id");
-            entity.Property(x => x.LibraryId).HasColumnName("library_id");
-            entity.Property(x => x.SubscriptionId).HasColumnName("subscription_id");
-            entity.Property(x => x.Amount).HasColumnName("amount");
-            entity.Property(x => x.Currency).HasColumnName("currency");
-            entity.Property(x => x.Status).HasColumnName("status").HasConversion(EnumConverters.SnakeCaseEnum<PaymentStatus>());
-            entity.Property(x => x.ProviderPaymentId).HasColumnName("provider_payment_id");
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-            entity.HasOne(x => x.User).WithMany(x => x.Payments).HasForeignKey(x => x.UserId);
-            entity.HasOne(x => x.Library).WithMany(x => x.Payments).HasForeignKey(x => x.LibraryId);
-            entity.HasOne(x => x.Subscription).WithMany().HasForeignKey(x => x.SubscriptionId);
-        });
-
-        modelBuilder.Entity<InvoiceEntity>(entity =>
-        {
-            entity.ToTable("invoices", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.UserId).HasColumnName("user_id");
-            entity.Property(x => x.LibraryId).HasColumnName("library_id");
-            entity.Property(x => x.SubscriptionId).HasColumnName("subscription_id");
-            entity.Property(x => x.Amount).HasColumnName("amount");
-            entity.Property(x => x.Currency).HasColumnName("currency");
-            entity.Property(x => x.Status).HasColumnName("status").HasConversion(EnumConverters.SnakeCaseEnum<InvoiceStatus>());
-            entity.Property(x => x.IssuedAt).HasColumnName("issued_at");
-            entity.Property(x => x.PaidAt).HasColumnName("paid_at");
-            entity.HasOne(x => x.User).WithMany(x => x.Invoices).HasForeignKey(x => x.UserId);
-            entity.HasOne(x => x.Library).WithMany(x => x.Invoices).HasForeignKey(x => x.LibraryId);
-            entity.HasOne(x => x.Subscription).WithMany().HasForeignKey(x => x.SubscriptionId);
-        });
-
-        modelBuilder.Entity<LanguageEntity>(entity =>
-        {
-            entity.ToTable("languages", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.Name).HasColumnName("name");
-            entity.Property(x => x.Code).HasColumnName("code");
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-        });
-
-        modelBuilder.Entity<GenreEntity>(entity =>
-        {
-            entity.ToTable("genres", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.Name).HasColumnName("name");
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-        });
-
-        modelBuilder.Entity<BookEntity>(entity =>
-        {
-            entity.ToTable("books", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.Title).HasColumnName("title");
-            entity.Property(x => x.AuthorName).HasColumnName("author_name");
-            entity.Property(x => x.Description).HasColumnName("description");
-            entity.Property(x => x.CoverUrl).HasColumnName("cover_url");
-            entity.Property(x => x.BookFilePath).HasColumnName("book_file_path");
-            entity.Property(x => x.Isbn).HasColumnName("isbn");
-            entity.Property(x => x.Publisher).HasColumnName("publisher");
-            entity.Property(x => x.PublicationYear).HasColumnName("publication_year");
-            entity.Property(x => x.LanguageId).HasColumnName("language_id");
-            entity.Property(x => x.GenreId).HasColumnName("genre_id");
-            entity.Property(x => x.Status).HasColumnName("status").HasConversion(EnumConverters.SnakeCaseEnum<BookStatus>());
-            entity.Property(x => x.IsFeatured).HasColumnName("is_featured");
-            entity.Property(x => x.IsNew).HasColumnName("is_new");
-            entity.Property(x => x.IsPopular).HasColumnName("is_popular");
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-            entity.Property(x => x.UpdatedAt).HasColumnName("updated_at");
-            entity.Property(x => x.PublishedAt).HasColumnName("published_at");
-            entity.HasOne(x => x.Language).WithMany(x => x.Books).HasForeignKey(x => x.LanguageId);
-            entity.HasOne(x => x.Genre).WithMany(x => x.Books).HasForeignKey(x => x.GenreId);
-        });
-
-        modelBuilder.Entity<CollectionEntity>(entity =>
-        {
-            entity.ToTable("collections", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.Name).HasColumnName("name");
-            entity.Property(x => x.Description).HasColumnName("description");
-            entity.Property(x => x.IsActive).HasColumnName("is_active");
-            entity.Property(x => x.SortOrder).HasColumnName("sort_order");
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-        });
-
-        modelBuilder.Entity<CollectionBookEntity>(entity =>
-        {
-            entity.ToTable("collection_books", "public");
-            entity.HasKey(x => new { x.CollectionId, x.BookId });
-            entity.Property(x => x.CollectionId).HasColumnName("collection_id");
-            entity.Property(x => x.BookId).HasColumnName("book_id");
-            entity.Property(x => x.SortOrder).HasColumnName("sort_order");
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-            entity.HasOne(x => x.Collection).WithMany(x => x.CollectionBooks).HasForeignKey(x => x.CollectionId);
-            entity.HasOne(x => x.Book).WithMany(x => x.CollectionBooks).HasForeignKey(x => x.BookId);
-        });
-
-        modelBuilder.Entity<BookLicenceEntity>(entity =>
-        {
-            entity.ToTable("book_licences", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.BookId).HasColumnName("book_id");
-            entity.Property(x => x.LibraryId).HasColumnName("library_id");
-            entity.Property(x => x.StartsAt).HasColumnName("starts_at");
-            entity.Property(x => x.EndsAt).HasColumnName("ends_at");
-            entity.Property(x => x.Status).HasColumnName("status").HasConversion(EnumConverters.SnakeCaseEnum<LicenceStatus>());
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-            entity.HasOne(x => x.Book).WithMany(x => x.BookLicences).HasForeignKey(x => x.BookId);
-            entity.HasOne(x => x.Library).WithMany().HasForeignKey(x => x.LibraryId);
-        });
-
-        modelBuilder.Entity<ReadingProgressEntity>(entity =>
-        {
-            entity.ToTable("reading_progress", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.UserId).HasColumnName("user_id");
-            entity.Property(x => x.BookId).HasColumnName("book_id");
-            entity.Property(x => x.ProgressPercentage).HasColumnName("progress_percentage");
-            entity.Property(x => x.CurrentPage).HasColumnName("current_page");
-            entity.Property(x => x.TotalPages).HasColumnName("total_pages");
-            entity.Property(x => x.UpdatedAt).HasColumnName("updated_at");
-            entity.HasOne(x => x.User).WithMany(x => x.ReadingProgress).HasForeignKey(x => x.UserId);
-            entity.HasOne(x => x.Book).WithMany(x => x.ReadingProgress).HasForeignKey(x => x.BookId);
-        });
-
-        modelBuilder.Entity<BookmarkEntity>(entity =>
-        {
-            entity.ToTable("bookmarks", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.UserId).HasColumnName("user_id");
-            entity.Property(x => x.BookId).HasColumnName("book_id");
-            entity.Property(x => x.Label).HasColumnName("label");
-            entity.Property(x => x.PageNumber).HasColumnName("page_number");
-            entity.Property(x => x.Location).HasColumnName("location");
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-            entity.HasOne(x => x.User).WithMany(x => x.Bookmarks).HasForeignKey(x => x.UserId);
-            entity.HasOne(x => x.Book).WithMany(x => x.Bookmarks).HasForeignKey(x => x.BookId);
-        });
-
-        modelBuilder.Entity<ReadingHistoryEntity>(entity =>
-        {
-            entity.ToTable("reading_history", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.UserId).HasColumnName("user_id");
-            entity.Property(x => x.BookId).HasColumnName("book_id");
-            entity.Property(x => x.StartedAt).HasColumnName("started_at");
-            entity.Property(x => x.EndedAt).HasColumnName("ended_at");
-            entity.Property(x => x.DurationSeconds).HasColumnName("duration_seconds");
-            entity.Property(x => x.Completed).HasColumnName("completed");
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-            entity.HasOne(x => x.User).WithMany(x => x.ReadingHistory).HasForeignKey(x => x.UserId);
-            entity.HasOne(x => x.Book).WithMany(x => x.ReadingHistory).HasForeignKey(x => x.BookId);
-        });
-
-        modelBuilder.Entity<SupportTicketEntity>(entity =>
-        {
-            entity.ToTable("support_tickets", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.UserId).HasColumnName("user_id");
-            entity.Property(x => x.LibraryId).HasColumnName("library_id");
-            entity.Property(x => x.Subject).HasColumnName("subject");
-            entity.Property(x => x.Description).HasColumnName("description");
-            entity.Property(x => x.Priority).HasColumnName("priority").HasConversion(EnumConverters.SnakeCaseEnum<SupportPriority>());
-            entity.Property(x => x.Status).HasColumnName("status").HasConversion(EnumConverters.SnakeCaseEnum<SupportStatus>());
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-            entity.Property(x => x.UpdatedAt).HasColumnName("updated_at");
-            entity.HasOne(x => x.User).WithMany(x => x.SupportTickets).HasForeignKey(x => x.UserId);
-            entity.HasOne(x => x.Library).WithMany(x => x.SupportTickets).HasForeignKey(x => x.LibraryId);
-        });
-
-        modelBuilder.Entity<AuditLogEntity>(entity =>
-        {
-            entity.ToTable("audit_logs", "public");
-            entity.HasKey(x => x.Id);
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.ActorUserId).HasColumnName("actor_user_id");
-            entity.Property(x => x.Action).HasColumnName("action");
-            entity.Property(x => x.ResourceType).HasColumnName("resource_type");
-            entity.Property(x => x.ResourceId).HasColumnName("resource_id");
-            entity.Property(x => x.MetadataJson).HasColumnName("metadata_json");
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-        });
-
-        modelBuilder.Entity<BooksPublicViewEntity>(entity =>
-        {
-            // Real Postgres reads this from a DB view; the InMemory demo fallback needs a normal keyed/seedable table.
-            if (Database.IsNpgsql())
-            {
-                entity.HasNoKey();
-                entity.ToView("books_public", "public");
-            }
-            else
-            {
-                entity.HasKey(x => x.Id);
-            }
-            entity.Property(x => x.Id).HasColumnName("id");
-            entity.Property(x => x.Title).HasColumnName("title");
-            entity.Property(x => x.AuthorName).HasColumnName("author_name");
-            entity.Property(x => x.Description).HasColumnName("description");
-            entity.Property(x => x.CoverUrl).HasColumnName("cover_url");
-            entity.Property(x => x.Isbn).HasColumnName("isbn");
-            entity.Property(x => x.Publisher).HasColumnName("publisher");
-            entity.Property(x => x.PublicationYear).HasColumnName("publication_year");
-            entity.Property(x => x.Language).HasColumnName("language");
-            entity.Property(x => x.Genre).HasColumnName("genre");
-            entity.Property(x => x.Status).HasColumnName("status");
-            entity.Property(x => x.IsFeatured).HasColumnName("is_featured");
-            entity.Property(x => x.IsNew).HasColumnName("is_new");
-            entity.Property(x => x.IsPopular).HasColumnName("is_popular");
-            entity.Property(x => x.PublishedAt).HasColumnName("published_at");
-            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
-        });
-
+        StampTimestamps();
+        return base.SaveChangesAsync(cancellationToken);
     }
+
+    public override int SaveChanges()
+    {
+        StampTimestamps();
+        return base.SaveChanges();
+    }
+
+    /// <summary>DB defaults exist, but EF sends explicit values, so stamp them in UTC here.</summary>
+    private void StampTimestamps()
+    {
+        var now = DateTime.UtcNow;
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                SetIfDefault(entry, "CreatedAt", now);
+                SetIfDefault(entry, "UpdatedAt", now);
+                SetIfDefault(entry, "GrantedAt", now);
+                SetIfDefault(entry, "StartedAt", now);
+            }
+            else if (entry.State == EntityState.Modified && entry.Metadata.FindProperty("UpdatedAt") is not null)
+            {
+                entry.Property("UpdatedAt").CurrentValue = now;
+            }
+        }
+    }
+
+    private static void SetIfDefault(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry, string name, DateTime value)
+    {
+        if (entry.Metadata.FindProperty(name) is null) return;
+        var prop = entry.Property(name);
+        if (prop.CurrentValue is DateTime dt && dt == default) prop.CurrentValue = value;
+    }
+
+    private static void ApplySnakeCaseColumnNames(ModelBuilder b)
+    {
+        foreach (var entity in b.Model.GetEntityTypes())
+        {
+            foreach (var property in entity.GetProperties())
+            {
+                property.SetColumnName(ToSnake(property.Name));
+            }
+        }
+    }
+
+    private static string ToSnake(string name) => Regex.Replace(name, "([a-z0-9])([A-Z])", "$1_$2").ToLowerInvariant();
 }

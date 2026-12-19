@@ -1,48 +1,46 @@
 using System.Text.Json;
+using AmagosoDL.Api.Common;
+using Microsoft.EntityFrameworkCore;
 
 namespace AmagosoDL.Api.Middleware;
 
-public class ApiExceptionHandlingMiddleware
+public class ApiExceptionHandlingMiddleware(RequestDelegate next, ILogger<ApiExceptionHandlingMiddleware> logger)
 {
-    private readonly RequestDelegate _next;
-    private readonly ILogger<ApiExceptionHandlingMiddleware> _logger;
-
-    public ApiExceptionHandlingMiddleware(RequestDelegate next, ILogger<ApiExceptionHandlingMiddleware> logger)
-    {
-        _next = next;
-        _logger = logger;
-    }
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task Invoke(HttpContext context)
     {
         try
         {
-            await _next(context);
+            await next(context);
         }
-        catch (UnauthorizedAccessException)
+        catch (AppException ex)
         {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            context.Response.ContentType = "application/json";
-            await context.Response.WriteAsync(JsonSerializer.Serialize(new
-            {
-                success = false,
-                data = (object?)null,
-                message = "You are not authorised to access this resource.",
-                code = "FORBIDDEN"
-            }));
+            logger.LogInformation("{Code} at {Path}: {Message}", ex.Code, context.Request.Path, ex.Message);
+            await Write(context, ex.StatusCode, ex.Message, ex.Code);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("23505") == true
+                                           || ex.InnerException?.Message.Contains("duplicate key", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            logger.LogWarning(ex, "Unique constraint violation at {Path}", context.Request.Path);
+            await Write(context, StatusCodes.Status409Conflict, "This record already exists.", "CONFLICT");
+        }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            // Client went away; nothing to write.
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unhandled exception at {Path}", context.Request.Path);
-            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-            context.Response.ContentType = "application/json";
-            await context.Response.WriteAsync(JsonSerializer.Serialize(new
-            {
-                success = false,
-                data = (object?)null,
-                message = "An unexpected error occurred.",
-                code = "INTERNAL_SERVER_ERROR"
-            }));
+            logger.LogError(ex, "Unhandled exception at {Method} {Path}", context.Request.Method, context.Request.Path);
+            await Write(context, StatusCodes.Status500InternalServerError, "An unexpected error occurred.", "INTERNAL_SERVER_ERROR");
         }
+    }
+
+    private static Task Write(HttpContext context, int status, string message, string code)
+    {
+        if (context.Response.HasStarted) return Task.CompletedTask;
+        context.Response.StatusCode = status;
+        context.Response.ContentType = "application/json";
+        return context.Response.WriteAsync(JsonSerializer.Serialize(new ApiResponse<object>(false, message, null, code), Json));
     }
 }
