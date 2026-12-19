@@ -8,7 +8,7 @@
     "description": "A richly illustrated collection of traditional Zulu folktales passed down through generations of storytellers from the hills of KwaZulu-Natal. These stories carry the wisdom of ancestors, exploring themes of courage, community, and the sacred relationship between humans and nature.",
     "publicationYear": 2022,
     "featured": true,
-    "cover": "covers/b001.svg",
+    "cover": "/demo-covers/b001.svg",
     "file": "book-pdfs/b001.pdf"
   },
   {
@@ -20,7 +20,7 @@
     "description": "An authoritative anthology of izibongo — the ancient praise poetry tradition of the Xhosa people. Featuring both classical compositions and contemporary voices, this collection bridges centuries of oral tradition and modern expression.",
     "publicationYear": 2021,
     "featured": true,
-    "cover": "covers/b002.svg",
+    "cover": "/demo-covers/b002.svg",
     "file": "book-pdfs/b002.pdf"
   },
   {
@@ -32,7 +32,7 @@
     "description": "A lyrical novel set in the vast semi-desert of the Karoo, following three generations of a Coloured family as they navigate identity, memory, and belonging in post-apartheid South Africa. Widely praised for its spare, evocative prose.",
     "publicationYear": 2023,
     "featured": true,
-    "cover": "covers/b003.svg",
+    "cover": "/demo-covers/b003.svg",
     "file": "book-pdfs/b003.pdf"
   },
   {
@@ -44,7 +44,7 @@
     "description": "A groundbreaking historical account of the Sotho kingdoms from pre-colonial times through the reign of Moshoeshoe I. Drawing on oral histories, missionary records, and community archives, this work reclaims a narrative too long filtered through colonial perspectives.",
     "publicationYear": 2020,
     "featured": false,
-    "cover": "covers/b004.svg",
+    "cover": "/demo-covers/b004.svg",
     "file": "book-pdfs/b004.pdf"
   },
   {
@@ -56,7 +56,7 @@
     "description": "Heroic tales from Tswana oral tradition featuring the legendary warriors, tricksters, and spirit guides who shaped the moral universe of Batswana society. Each story is accompanied by cultural commentary and historical context.",
     "publicationYear": 2022,
     "featured": false,
-    "cover": "covers/b005.svg",
+    "cover": "/demo-covers/b005.svg",
     "file": "book-pdfs/b005.pdf"
   },
   {
@@ -68,7 +68,7 @@
     "description": "A philosophical exploration of Ubuntu through the lens of Venda thought, examining how communal values, spiritual practice, and ancestral connection form the foundation of a meaningful African life. A landmark work in indigenous philosophy.",
     "publicationYear": 2021,
     "featured": true,
-    "cover": "covers/b006.svg",
+    "cover": "/demo-covers/b006.svg",
     "file": "book-pdfs/b006.pdf"
   },
   {
@@ -80,7 +80,7 @@
     "description": "The extraordinary memoir of a Tsonga community leader who built a network of village schools across Limpopo, transforming educational access for thousands of children while preserving indigenous languages and cultural practices.",
     "publicationYear": 2023,
     "featured": false,
-    "cover": "covers/b007.svg",
+    "cover": "/demo-covers/b007.svg",
     "file": "book-pdfs/b007.pdf"
   },
   {
@@ -92,7 +92,7 @@
     "description": "A collection of Tsonga naming stories and praise poetry, exploring how names carry destiny, history, and spiritual power in traditional Tsonga culture. Features extensive glossary and pronunciation guide.",
     "publicationYear": 2020,
     "featured": false,
-    "cover": "covers/b008.svg",
+    "cover": "/demo-covers/b008.svg",
     "file": "book-pdfs/b008.pdf"
   },
   {
@@ -104,7 +104,7 @@
     "description": "An intimate exploration of izinyanga and izangoma healing traditions in contemporary South Africa. Through interviews, rituals, and case studies, this work bridges traditional healing knowledge with modern healthcare contexts.",
     "publicationYear": 2022,
     "featured": true,
-    "cover": "covers/b009.svg",
+    "cover": "/demo-covers/b009.svg",
     "file": "book-pdfs/b009.pdf"
   },
   {
@@ -116,7 +116,7 @@
     "description": "Profiles of twenty remarkable Tswana women across five centuries — queens, warriors, educators, and freedom fighters — whose stories have been largely absent from official histories. A vital contribution to African feminist historiography.",
     "publicationYear": 2021,
     "featured": true,
-    "cover": "covers/b010.svg",
+    "cover": "/demo-covers/b010.svg",
     "file": "book-pdfs/b010.pdf"
   },
   {
@@ -128,7 +128,7 @@
     "description": "A stunning scholarly and visual exploration of Ndebele mural art — its geometry, symbolism, social function, and enduring relevance. With over 200 photographs and interviews with master painters, this is the definitive study of this extraordinary tradition.",
     "publicationYear": 2023,
     "featured": false,
-    "cover": "covers/b011.svg",
+    "cover": "/demo-covers/b011.svg",
     "file": "book-pdfs/b011.pdf"
   },
   {
@@ -140,7 +140,7 @@
     "description": "A beautifully illustrated children's book series celebrating everyday life, food, and celebration in a Sotho village. Perfect for mother-tongue literacy at primary school level, with dual Sesotho-English text.",
     "publicationYear": 2022,
     "featured": false,
-    "cover": "covers/b012.svg",
+    "cover": "/demo-covers/b012.svg",
     "file": "book-pdfs/b012.pdf"
   },
   {
@@ -152,7 +152,7 @@
     "description": "A rigorous philosophical treatise on Ubuntu as a foundation for African political thought, ethics, and governance. Dr. Nkosi argues for a return to relational ontology as an antidote to Western individualism and as a genuine African contribution to global philosophy.",
     "publicationYear": 2020,
     "featured": true,
-    "cover": "covers/b013.svg",
+    "cover": "/demo-covers/b013.svg",
     "file": "book-pdfs/b013.pdf"
   },
   {
@@ -164,7 +164,7 @@
     "description": "Classic Swati folktales retold for a new generation — stories of clever hares, proud lions, and wise grandmothers that encode the values and humor of Swati culture. Collected from Mpumalanga and Eswatini storytellers.",
     "publicationYear": 2021,
     "featured": false,
-    "cover": "covers/b014.svg",
+    "cover": "/demo-covers/b014.svg",
     "file": "book-pdfs/b014.pdf"
   },
   {
@@ -176,7 +176,7 @@
     "description": "A practical guide to entrepreneurship grounded in African communal values, drawing on case studies from small businesses in Limpopo and Mpumalanga. Includes both Sepedi and English text throughout, making it accessible to first-generation entrepreneurs.",
     "publicationYear": 2023,
     "featured": false,
-    "cover": "covers/b015.svg",
+    "cover": "/demo-covers/b015.svg",
     "file": "book-pdfs/b015.pdf"
   },
   {
@@ -188,7 +188,7 @@
     "description": "Stories from the Mpumalanga region where Zulu, Swati, and Tsonga traditions converge. This collection reflects the beautiful cultural crossroads of this region, featuring multilingual riddles and interwoven narrative traditions.",
     "publicationYear": 2022,
     "featured": false,
-    "cover": "covers/b016.svg",
+    "cover": "/demo-covers/b016.svg",
     "file": "book-pdfs/b016.pdf"
   },
   {
@@ -200,7 +200,7 @@
     "description": "The most comprehensive modern reference grammar of Setswana, designed for both native speakers seeking formal linguistic knowledge and second-language learners. Includes extensive examples, exercises, and cultural context.",
     "publicationYear": 2020,
     "featured": false,
-    "cover": "covers/b017.svg",
+    "cover": "/demo-covers/b017.svg",
     "file": "book-pdfs/b017.pdf"
   },
   {
@@ -212,7 +212,7 @@
     "description": "An examination of traditional governance systems among Xhosa-speaking peoples, from the amaXhosa kingdoms through colonial disruption to present-day attempts at reviving customary law and traditional leadership structures.",
     "publicationYear": 2021,
     "featured": false,
-    "cover": "covers/b018.svg",
+    "cover": "/demo-covers/b018.svg",
     "file": "book-pdfs/b018.pdf"
   },
   {
@@ -224,7 +224,7 @@
     "description": "A sweeping narrative history of the Zulu nation from Shaka's unification through the Anglo-Zulu War, colonial period, and into democracy. Written for a general audience without sacrificing scholarly rigor.",
     "publicationYear": 2023,
     "featured": true,
-    "cover": "covers/b019.svg",
+    "cover": "/demo-covers/b019.svg",
     "file": "book-pdfs/b019.pdf"
   },
   {
@@ -236,7 +236,7 @@
     "description": "A celebration of Northern Sotho food culture, healing plants, and domestic rituals. Beautifully written and documented across six months of fieldwork in Limpopo villages, this book captures a way of life that is rapidly transforming.",
     "publicationYear": 2022,
     "featured": false,
-    "cover": "covers/b020.svg",
+    "cover": "/demo-covers/b020.svg",
     "file": "book-pdfs/b020.pdf"
   }
 ]

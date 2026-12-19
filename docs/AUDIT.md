@@ -124,7 +124,7 @@ Browser (Vite React SPA)
 
 ## 4. Role-by-role checklist
 
-Legend: ☐ to do · ◐ partial · ☑ done (updated in `docs/TEST-REPORT.md` as work lands).
+Status per feature is tracked in [`TEST-REPORT.md`](TEST-REPORT.md).
 
 **Individual reader**: register · sign in/out · reset/change password · browse/search/filter catalogue · book details · purchase (server-verified) · My Library / Purchased · protected reader with signed URL · progress save/resume · bookmarks · history · profile update.
 
@@ -155,7 +155,7 @@ Migration `supabase/migrations/20261220000100_commerce_access.sql`, written to b
 - `books.price numeric(10,2)` (null = not for individual sale), `books.currency`.
 - `payments`: add `purpose`, `book_id`, `reference` (unique merchant reference), `failure_reason`, `updated_at`; unique index on `(provider, provider_payment_id)` for idempotent webhooks.
 - New tables: `book_entitlements` (unique user+book), `library_invitations`, `notifications`, `staff_permissions`, `platform_settings`.
-- Storage buckets: `book-files` (private) and `book-covers` (public read).
+- Storage buckets: `book-files` (private, PDF only) and `book-covers` (public read; JPG, PNG or WebP, with no SVG because it can carry script).
 - RLS enabled on every new table, with own-row read policies. Writes go through the API (service connection) only.
 - No changes to existing RLS policies, which could not be inspected (open item O1).
 

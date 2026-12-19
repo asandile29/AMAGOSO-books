@@ -135,11 +135,11 @@ create policy amagoso_staff_permissions_read_own on public.staff_permissions
 
 -- ------------------------------------------------------------------ storage buckets
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('book-files', 'book-files', false, 104857600, array['application/pdf', 'application/epub+zip'])
+values ('book-files', 'book-files', false, 104857600, array['application/pdf'])
 on conflict (id) do update set public = false;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('book-covers', 'book-covers', true, 5242880, array['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'])
+values ('book-covers', 'book-covers', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do nothing;
 -- book-files has no storage.objects policies on purpose: only the API (secret key) can read
 -- or write it, and readers receive short-lived signed URLs after the access check.
