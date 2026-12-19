@@ -30,7 +30,8 @@ public class AdminContentService(AppDbContext db, IStorageService storage, IAudi
 {
     private const long MaxBookBytes = 100L * 1024 * 1024;
     private const long MaxCoverBytes = 5L * 1024 * 1024;
-    private static readonly Dictionary<string, string> BookTypes = new(StringComparer.OrdinalIgnoreCase) { [".pdf"] = "application/pdf", [".epub"] = "application/epub+zip" };
+    // PDF only: the web reader renders PDF (pdf.js). Add EPUB here only together with an EPUB reader.
+    private static readonly Dictionary<string, string> BookTypes = new(StringComparer.OrdinalIgnoreCase) { [".pdf"] = "application/pdf" };
     private static readonly Dictionary<string, string> CoverTypes = new(StringComparer.OrdinalIgnoreCase)
         { [".jpg"] = "image/jpeg", [".jpeg"] = "image/jpeg", [".png"] = "image/png", [".webp"] = "image/webp" };
 
@@ -96,7 +97,7 @@ public class AdminContentService(AppDbContext db, IStorageService storage, IAudi
     public async Task<AdminBookDto> UploadBookFileAsync(Guid id, IFormFile file, CancellationToken ct = default)
     {
         var book = await db.Books.FirstOrDefaultAsync(b => b.Id == id, ct) ?? throw new NotFoundException("Book not found.");
-        var (ext, type) = CheckFile(file, BookTypes, MaxBookBytes, "PDF or EPUB");
+        var (ext, type) = CheckFile(file, BookTypes, MaxBookBytes, "PDF");
         await using var stream = file.OpenReadStream();
         if (ext == ".pdf" && !await StartsWithAsync(stream, "%PDF"u8.ToArray(), ct)) throw new ValidationException("The file is not a valid PDF.");
         // A new object name per upload, so replacing a file never serves a stale cached copy.

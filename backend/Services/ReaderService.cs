@@ -123,7 +123,7 @@ public class ReaderService(
         db.ReadingHistory.Add(new ReadingHistory { UserId = userId, BookId = bookId, StartedAt = clock.GetUtcNow().UtcDateTime });
         await db.SaveChangesAsync(ct);
 
-        return new ReadSessionDto(bookId, book.Title, url, expires, decision.Reason.ToString(), await GetProgressAsync(userId, bookId, ct));
+        return new ReadSessionDto(bookId, book.Title, url, expires, decision.Reason.ToApi() ?? "none", await GetProgressAsync(userId, bookId, ct));
     }
 
     public async Task<ProgressDto?> GetProgressAsync(Guid userId, Guid bookId, CancellationToken ct = default) =>

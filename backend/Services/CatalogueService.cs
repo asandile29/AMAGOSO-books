@@ -78,7 +78,7 @@ public class CatalogueService(AppDbContext db, IBookAccessService access) : ICat
         if (viewerId is { } uid)
         {
             var decision = await access.CheckAsync(uid, id, ct);
-            accessDto = new BookAccessDto(decision.Allowed, decision.Allowed ? decision.Reason.ToString() : null, decision.Reason == AccessReason.Purchase);
+            accessDto = new BookAccessDto(decision.Allowed, decision.Allowed ? decision.Reason.ToApi() : null, decision.Reason == AccessReason.Purchase);
         }
 
         return new BookDetailDto(b.Id, b.Title, b.AuthorName, b.Description, b.CoverUrl, b.Isbn, b.Publisher, b.PublicationYear,

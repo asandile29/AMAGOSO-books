@@ -118,3 +118,15 @@ public class BookAccessService(AppDbContext db, TimeProvider clock) : IBookAcces
             && e.RevokedAt == null && (e.ExpiresAt == null || e.ExpiresAt > now), ct);
     }
 }
+
+public static class AccessReasonNames
+{
+    /// <summary>Stable API string for how access was granted: "purchase", "library" or "staff".</summary>
+    public static string? ToApi(this AccessReason reason) => reason switch
+    {
+        AccessReason.Purchase => "purchase",
+        AccessReason.LibraryMembership => "library",
+        AccessReason.StaffPreview => "staff",
+        _ => null,
+    };
+}
