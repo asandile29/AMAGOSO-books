@@ -1,9 +1,0 @@
-{
-  "name": "amagoso-books-vercel-shim",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Deprecated prototype folder. Building here builds the real app in ../frontend (see DEPRECATED.md).",
-  "scripts": {
-    "build": "npm ci --prefix ../frontend && npm run build --prefix ../frontend && rm -rf dist && cp -r ../frontend/dist ./dist"
-  }
-}
