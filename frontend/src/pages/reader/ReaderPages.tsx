@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Bell, BookMarked, BookOpen, Clock, Library, ShoppingBag, Trash2 } from 'lucide-react'
+import { Bell, BookMarked, BookOpen, Clock, Library, Mail, Receipt as ReceiptIcon, ShoppingBag, Sparkles, Trash2 } from 'lucide-react'
 import { meApi, toApiError } from '@/lib/api'
 import { useAsync } from '@/lib/useAsync'
 import { date, dateTime, duration, money } from '@/lib/format'
@@ -9,15 +9,16 @@ import { useAuth, authErrorMessage } from '@/store/auth'
 import { supabase } from '@/lib/supabase'
 import { toast } from '@/store/toast'
 import { BookCover, ProgressBar } from '@/components/books'
-import { AsyncView, Badge, Button, Card, ConfirmDialog, EmptyState, Field, FormError, Input, PageHeader, StatCard, Table, Td } from '@/components/ui'
+import { AsyncView, Badge, Button, Card, ConfirmDialog, EmptyState, Field, FormError, Input, Modal, PageHeader, StatCard, Table, Td } from '@/components/ui'
+import { BookGrid } from '@/components/books'
 import { passwordProblem } from '@/pages/auth/AuthPages'
-import type { MyBook } from '@/lib/types'
+import type { MyBook, Receipt } from '@/lib/types'
 
 function LibraryBanner() {
   const { me } = useAuth()
   if (!me?.libraryAccess) return null
   return (
-    <div className="mb-6 flex items-start gap-3 rounded-2xl border border-gold-200 bg-gold-50 p-4">
+    <div className="mb-6 flex items-start gap-3 rounded-2xl border border-copper-200 bg-copper-50 p-4">
       <Library className="text-gold-700 mt-0.5" size={20} />
       <div className="text-sm">
         <p className="font-semibold text-brown-dark">You read through {me.libraryAccess.libraryName}</p>
@@ -58,6 +59,7 @@ export function ReaderOverview() {
   return (
     <div>
       <PageHeader title={`Welcome${me?.firstName ? `, ${me.firstName}` : ''}`} subtitle={me ? ROLE_LABELS[me.role] : undefined} actions={<Link to="/browse" className="btn-primary text-sm">Browse books</Link>} />
+      <InvitationsBanner />
       <LibraryBanner />
       <div className="grid gap-4 sm:grid-cols-3 mb-8">
         <StatCard label="Books in my library" value={books.data?.length ?? '—'} icon={<BookOpen size={18} />} />
@@ -70,6 +72,85 @@ export function ReaderOverview() {
           {() => <div className="grid gap-4 md:grid-cols-2">{inProgress.map((b) => <MyBookTile key={b.book.id} item={b} />)}</div>}
         </AsyncView>
       </Card>
+      <Recommendations limit={6} />
+    </div>
+  )
+}
+
+function InvitationsBanner() {
+  const invites = useAsync(() => meApi.invitations(), [])
+  const n = invites.data?.length ?? 0
+  if (!n) return null
+  return (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-copper-200 bg-white p-4 shadow-soft">
+      <p className="text-sm text-charcoal-700"><Mail size={16} className="inline mr-2 text-copper-500" />{n === 1 ? `${invites.data![0].libraryName} invited you to join their library.` : `You have ${n} library invitations.`}</p>
+      <Link to="/dashboard/reader/invitations" className="btn-primary text-sm !py-2">Review</Link>
+    </div>
+  )
+}
+
+function Recommendations({ limit }: { limit?: number }) {
+  const recs = useAsync(() => meApi.recommendations(), [])
+  if (!recs.loading && !recs.error && (recs.data?.length ?? 0) === 0) return null
+  return (
+    <Card title="Recommended for you" className="mt-6" actions={<Link to="/dashboard/reader/discover" className="text-sm text-gold-700">More</Link>}>
+      <AsyncView state={recs}>{(d) => <BookGrid books={limit ? d.slice(0, limit) : d} />}</AsyncView>
+    </Card>
+  )
+}
+
+export function DiscoverPage() {
+  const recs = useAsync(() => meApi.recommendations(), [])
+  return (
+    <div>
+      <PageHeader eyebrow="Reading room" title="Recommended for you" subtitle="Based on the languages and genres you read, and what's popular." />
+      <AsyncView state={recs} empty={<EmptyState title="Read a little first" message="Recommendations appear once you've started a book." icon={<Sparkles size={30} />} action={<Link to="/browse" className="btn-primary text-sm">Browse books</Link>} />}>
+        {(d) => <BookGrid books={d} />}
+      </AsyncView>
+    </div>
+  )
+}
+
+export function MyInvitationsPage() {
+  const { refreshMe } = useAuth()
+  const invites = useAsync(() => meApi.invitations(), [])
+  const [busy, setBusy] = useState<string | null>(null)
+  const respond = async (id: string, accept: boolean) => {
+    setBusy(id)
+    try {
+      const res = accept ? await meApi.acceptInvitation(id) : await meApi.declineInvitation(id)
+      toast.success(res.message || (accept ? 'Invitation accepted.' : 'Invitation declined.'))
+      invites.reload()
+      if (accept) await refreshMe()
+    } catch (e) {
+      toast.error(toApiError(e).message)
+    } finally {
+      setBusy(null)
+    }
+  }
+  return (
+    <div>
+      <PageHeader eyebrow="Account" title="Library invitations" subtitle="Libraries can invite you to read through their subscription. You decide whether to join." />
+      <AsyncView state={invites} empty={<EmptyState title="No invitations" message="When a library invites your email address, it appears here." icon={<Mail size={30} />} />}>
+        {(d) => (
+          <div className="grid gap-4 md:grid-cols-2">
+            {d.map((i) => (
+              <Card key={i.id}>
+                <p className="eyebrow mb-2">{i.role === 'library_admin' ? 'Librarian invitation' : 'Membership invitation'}</p>
+                <h2 className="font-display text-2xl text-brown-dark">{i.libraryName}</h2>
+                <p className="mt-2 text-sm text-charcoal-600">{i.role === 'library_admin'
+                  ? 'You are invited to manage this library on Amagoso: members, subscription and reports.'
+                  : 'Join to read the library collection while its subscription is active. Your own purchases stay yours.'}</p>
+                <p className="mt-2 text-xs text-charcoal-400">Expires {date(i.expiresAt)}</p>
+                <div className="mt-5 flex gap-2">
+                  <Button loading={busy === i.id} onClick={() => respond(i.id, true)}>Accept</Button>
+                  <Button variant="ghost" disabled={busy === i.id} onClick={() => respond(i.id, false)}>Decline</Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
+      </AsyncView>
     </div>
   )
 }
@@ -156,9 +237,27 @@ export function BookmarksPage() {
 
 export function PurchasesPage() {
   const purchases = useAsync(() => meApi.purchases(), [])
+  const receipts = useAsync(() => meApi.receipts(), [])
+  const [open, setOpen] = useState<Receipt | null>(null)
   return (
     <div>
-      <PageHeader title="Purchases" subtitle="Payments and their status." />
+      <PageHeader eyebrow="Account" title="Purchases & receipts" subtitle="Every payment attempt, and a receipt for each successful one." />
+      <Card title="Receipts" className="mb-6">
+        <AsyncView state={receipts} empty={<p className="text-sm text-charcoal-500">Receipts appear here once a payment is confirmed.</p>}>
+          {(d) => (
+            <ul className="divide-y divide-sand/70">
+              {d.map((r) => (
+                <li key={r.paymentId} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div><p className="text-sm text-brown-dark">{r.description}</p><p className="text-xs text-charcoal-500">{r.invoiceNumber ?? r.reference} · {date(r.paidAt ?? r.createdAt)}</p></div>
+                  <div className="flex items-center gap-3"><span className="text-sm font-semibold">{money(r.amount, r.currency)}</span><Button size="sm" variant="secondary" onClick={() => setOpen(r)}><ReceiptIcon size={14} /> View</Button></div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </AsyncView>
+      </Card>
+      <ReceiptModal receipt={open} onClose={() => setOpen(null)} />
+      <h2 className="font-display text-xl text-brown-dark mb-3">All payment attempts</h2>
       <AsyncView state={purchases} empty={<EmptyState title="No purchases yet" icon={<ShoppingBag size={32} />} action={<Link to="/browse" className="btn-secondary text-sm">Browse books</Link>} />}>
         {(d) => (
           <Table head={['Item', 'Reference', 'Amount', 'Status', 'Date']}>
@@ -257,7 +356,7 @@ export function AccountSettingsPage() {
   }
 
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-3xl mx-auto">
       <PageHeader title="Account settings" />
       <div className="space-y-6">
         <Card title="Profile">
@@ -288,5 +387,28 @@ export function AccountSettingsPage() {
         </Card>
       </div>
     </div>
+  )
+}
+
+export function ReceiptModal({ receipt, onClose }: { receipt: Receipt | null; onClose: () => void }) {
+  return (
+    <Modal open={!!receipt} onClose={onClose} title="Receipt" footer={<Button variant="secondary" onClick={() => window.print()}>Print</Button>}>
+      {receipt && (
+        <div className="text-sm space-y-4">
+          <div className="flex items-start justify-between">
+            <img src="/AMBLogo.png" alt="Amagoso Books" className="h-8" />
+            <div className="text-right"><p className="font-mono text-xs">{receipt.invoiceNumber ?? receipt.reference}</p><p className="text-xs text-charcoal-500">{dateTime(receipt.paidAt ?? receipt.createdAt)}</p></div>
+          </div>
+          <div className="border-y border-sand py-3 space-y-1">
+            <p><span className="text-charcoal-500">Billed to:</span> {receipt.billedTo}{receipt.libraryName ? ` (${receipt.libraryName})` : ''}</p>
+            <p><span className="text-charcoal-500">Item:</span> {receipt.description}</p>
+            <p><span className="text-charcoal-500">Payment reference:</span> <span className="font-mono text-xs">{receipt.reference}</span></p>
+            <p><span className="text-charcoal-500">Method:</span> {receipt.provider ?? '—'}</p>
+          </div>
+          <div className="flex items-center justify-between"><span className="font-semibold">Total paid</span><span className="font-display text-2xl text-brown-dark">{money(receipt.amount, receipt.currency)}</span></div>
+          <p className="text-xs text-charcoal-400">Status: {receipt.status}. Keep this receipt for your records.</p>
+        </div>
+      )}
+    </Modal>
   )
 }

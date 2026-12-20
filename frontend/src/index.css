@@ -1,88 +1,66 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@100;200;300;400;500;600;700;800;900&family=Inter:ital,wght@0,100..900;1,100..900&family=Lora:ital,wght@0,400..700;1,400..700&family=Lato:wght@100;300;400;700;900&family=Roboto:wght@100;300;400;500;700;900&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  * {
-    box-sizing: border-box;
-  }
+  * { box-sizing: border-box; }
 
-  html {
-    scroll-behavior: smooth;
+  html { scroll-behavior: smooth; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   }
 
   body {
-    @apply bg-base text-heading font-sans;
+    @apply bg-white text-charcoal-700 font-sans;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'ss01', 'cv11';
   }
 
-  h1, h2, h3, h4 {
-    @apply font-display font-semibold text-heading;
-  }
+  h1, h2, h3, h4 { @apply font-display font-bold text-heading; }
+
+  ::selection { background: #E8C3A2; color: #16100B; }
+
+  :focus-visible { outline: 2px solid #B8743D; outline-offset: 2px; }
 }
 
 @layer components {
   .btn-primary {
-    @apply bg-brown-dark text-white font-sans font-semibold px-6 py-3 rounded-lg hover:bg-brown-rich transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0;
+    @apply inline-flex items-center justify-center gap-2 bg-gold-600 text-white font-sans font-semibold px-6 py-3 rounded-lg hover:bg-gold-700 transition-all duration-200 shadow-soft hover:shadow-lift active:translate-y-px disabled:opacity-60 disabled:cursor-not-allowed;
   }
-
   .btn-secondary {
-    @apply bg-white text-brown-dark border-2 border-brown-dark font-sans font-semibold px-6 py-3 rounded-lg hover:bg-brown-dark hover:text-white transition-all duration-200 shadow-sm;
+    @apply inline-flex items-center justify-center gap-2 bg-transparent text-charcoal border border-charcoal/30 font-sans font-semibold px-6 py-3 rounded-lg hover:border-gold hover:text-gold-700 transition-all duration-200;
   }
-
   .btn-ghost {
-    @apply bg-transparent text-charcoal font-sans font-medium px-4 py-2 rounded-lg hover:bg-charcoal-50 transition-all duration-200;
+    @apply bg-transparent text-charcoal-600 font-sans font-medium px-4 py-2 rounded-lg hover:bg-charcoal-50 transition-all duration-200;
   }
+  .card { @apply bg-white rounded-xl border border-sand shadow-soft; }
 
-  .card {
-    @apply bg-white rounded-2xl border border-brown-border shadow-sm hover:shadow-lg transition-all duration-300;
-  }
+  .eyebrow { @apply font-sans text-xs font-semibold uppercase tracking-[0.18em] text-gold-700; }
+  .section-title { @apply font-display font-bold text-display-md text-charcoal; }
+  .section-subtitle { @apply font-serif text-charcoal-500 text-lg max-w-2xl; }
 
-  .section-title {
-    @apply text-3xl md:text-4xl font-display font-bold text-charcoal mb-3;
-  }
-
-  .section-subtitle {
-    @apply text-charcoal-400 font-body text-lg mb-10 max-w-2xl mx-auto text-center;
-  }
-
-  .gold-underline {
-    @apply relative after:absolute after:bottom-0 after:left-0 after:w-full after:h-0.5 after:bg-gold;
-  }
+  /* A hairline with the logo's diamond motif, used as an ornamental divider */
+  .rule-diamond { @apply relative flex items-center gap-3 text-gold; }
+  .rule-diamond::before, .rule-diamond::after { content: ''; @apply h-px flex-1 bg-sand; }
 
   .skeleton {
-    background: linear-gradient(90deg, #f7f7f7 25%, #ececec 50%, #f7f7f7 75%);
+    background: linear-gradient(90deg, #F6EFE6 25%, #EFE4D4 50%, #F6EFE6 75%);
     background-size: 200px 100%;
     @apply animate-shimmer rounded;
+  }
+
+  /* Subtle paper grain for brand surfaces */
+  .grain {
+    background-image: radial-gradient(rgba(184,116,61,0.07) 1px, transparent 1px);
+    background-size: 3px 3px;
   }
 }
 
 @layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
-
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-/* Page transition */
-.page-enter {
-  opacity: 0;
-  transform: translateY(8px);
-}
-
-.page-enter-active {
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity 300ms ease, transform 300ms ease;
+  .text-balance { text-wrap: balance; }
+  .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
 }

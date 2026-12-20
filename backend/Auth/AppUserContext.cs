@@ -48,11 +48,14 @@ public class AppUserContext(IHttpContextAccessor accessor, AppDbContext db) : IA
     {
         if (_permissions is not null) return _permissions;
         var user = await GetUserAsync(ct);
+        // Stored grants are intersected with what the role may hold, so a stale row left from a
+        // previous role can never widen access.
+        var grantable = Permissions.GrantableTo(user.Role);
         _permissions = user.Role switch
         {
             UserRole.SuperAdmin => Permissions.All,
-            UserRole.AmagosoStaff => await db.StaffPermissions.AsNoTracking()
-                .Where(p => p.UserId == user.Id).Select(p => p.Permission).ToListAsync(ct),
+            UserRole.AmagosoStaff or UserRole.LibraryOperationsAdmin => (await db.StaffPermissions.AsNoTracking()
+                .Where(p => p.UserId == user.Id).Select(p => p.Permission).ToListAsync(ct)).Where(grantable.Contains).ToList(),
             _ => Array.Empty<string>(),
         };
         return _permissions;

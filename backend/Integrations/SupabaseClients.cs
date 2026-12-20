@@ -11,15 +11,23 @@ public class SupabaseOptions
 {
     /// <summary>https://&lt;project-ref&gt;.supabase.co</summary>
     public string Url { get; set; } = string.Empty;
-    /// <summary>Secret (service-role) API key. Server-side only — never sent to the browser.</summary>
+    /// <summary>Secret (service-role) API key. Server-side only — never sent to the browser. Optional:
+    /// without it, storage calls run with the signed-in caller's own token and Storage RLS decides.</summary>
     public string? SecretKey { get; set; }
-    public string BookFilesBucket { get; set; } = "book-files";
+    /// <summary>Public (publishable/anon) key, sent as the apikey header in caller-token mode.</summary>
+    public string? PublishableKey { get; set; }
+    public string BookFilesBucket { get; set; } = "amagoso-books";
     public string BookCoversBucket { get; set; } = "book-covers";
     public int SignedUrlSeconds { get; set; } = 300;
     /// <summary>Where Supabase sends invited users after they set a password.</summary>
     public string? SiteUrl { get; set; }
 
     public bool HasSecretKey => !string.IsNullOrWhiteSpace(SecretKey) && !string.IsNullOrWhiteSpace(Url);
+    public bool HasPublishableKey => !string.IsNullOrWhiteSpace(PublishableKey) && !string.IsNullOrWhiteSpace(Url);
+    /// <summary>Storage works with either the secret key or the caller's token + publishable key.</summary>
+    public bool StorageConfigured => HasSecretKey || HasPublishableKey;
+    /// <summary>Sending invitation e-mails and banning accounts at Supabase Auth requires the secret key.</summary>
+    public bool AuthAdminConfigured => HasSecretKey;
 }
 
 public interface IStorageService
@@ -38,8 +46,14 @@ public interface ISupabaseAuthAdmin
     Task SetBannedAsync(Guid userId, bool banned, CancellationToken ct = default);
 }
 
-/// <summary>Thin REST clients for Supabase Storage and Auth admin, authenticated with the secret key.</summary>
-public class SupabaseHttp(HttpClient http, Microsoft.Extensions.Options.IOptions<SupabaseOptions> options, ILogger<SupabaseHttp> logger)
+/// <summary>
+/// Thin REST clients for Supabase Storage and Auth admin.
+/// Storage: with the secret key when configured; otherwise with the signed-in caller's own access
+/// token, so Storage RLS (staff upload policies, can_access_book_file for readers) is enforced by
+/// Supabase in addition to the API's own checks. Auth admin always needs the secret key.
+/// </summary>
+public class SupabaseHttp(HttpClient http, Microsoft.Extensions.Options.IOptions<SupabaseOptions> options,
+    IHttpContextAccessor accessor, ILogger<SupabaseHttp> logger)
     : IStorageService, ISupabaseAuthAdmin
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
@@ -48,10 +62,24 @@ public class SupabaseHttp(HttpClient http, Microsoft.Extensions.Options.IOptions
     private HttpRequestMessage Request(HttpMethod method, string path)
     {
         if (!_o.HasSecretKey)
-            throw new ServiceUnavailableException("File storage and account administration are not configured on the server (Supabase:SecretKey).");
+            throw new ServiceUnavailableException("Account administration e-mails are not configured on the server (Supabase:SecretKey).");
         var req = new HttpRequestMessage(method, _o.Url.TrimEnd('/') + path);
         req.Headers.Add("apikey", _o.SecretKey);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _o.SecretKey);
+        return req;
+    }
+
+    private HttpRequestMessage StorageRequest(HttpMethod method, string path)
+    {
+        if (_o.HasSecretKey) return Request(method, path);
+        if (!_o.HasPublishableKey)
+            throw new ServiceUnavailableException("File storage is not configured on the server (Supabase:PublishableKey or Supabase:SecretKey).");
+        var auth = accessor.HttpContext?.Request.Headers.Authorization.ToString();
+        if (string.IsNullOrWhiteSpace(auth) || !auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            throw new ForbiddenException("Sign in required.");
+        var req = new HttpRequestMessage(method, _o.Url.TrimEnd('/') + path);
+        req.Headers.Add("apikey", _o.PublishableKey);
+        req.Headers.Authorization = AuthenticationHeaderValue.Parse(auth);
         return req;
     }
 
@@ -60,11 +88,12 @@ public class SupabaseHttp(HttpClient http, Microsoft.Extensions.Options.IOptions
 
     public async Task<string> CreateSignedUrlAsync(string objectPath, CancellationToken ct = default)
     {
-        using var req = Request(HttpMethod.Post, $"/storage/v1/object/sign/{_o.BookFilesBucket}/{EscapePath(objectPath)}");
+        using var req = StorageRequest(HttpMethod.Post, $"/storage/v1/object/sign/{_o.BookFilesBucket}/{EscapePath(objectPath)}");
         req.Content = JsonContent.Create(new { expiresIn = _o.SignedUrlSeconds });
         using var res = await http.SendAsync(req, ct);
         if (res.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
-            throw new NotFoundException("The book file is missing from storage. Please contact support.");
+            // Storage answers 400/404 both for a missing object and for an object RLS hides from the caller.
+            throw new NotFoundException("The book file is not available. Please contact support if this persists.");
         await EnsureOk(res, "create signed URL", ct);
         var body = await res.Content.ReadFromJsonAsync<SignResponse>(Json, ct);
         var signed = body?.SignedURL ?? body?.SignedUrl ?? throw new ServiceUnavailableException("Storage returned no signed URL.");
@@ -82,7 +111,7 @@ public class SupabaseHttp(HttpClient http, Microsoft.Extensions.Options.IOptions
 
     private async Task Upload(string bucket, string objectPath, Stream content, string contentType, CancellationToken ct)
     {
-        using var req = Request(HttpMethod.Post, $"/storage/v1/object/{bucket}/{EscapePath(objectPath)}");
+        using var req = StorageRequest(HttpMethod.Post, $"/storage/v1/object/{bucket}/{EscapePath(objectPath)}");
         req.Headers.Add("x-upsert", "true");
         req.Content = new StreamContent(content);
         req.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);

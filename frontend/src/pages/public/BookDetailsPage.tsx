@@ -72,12 +72,12 @@ export default function BookDetailsPage() {
               <div className="space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
                   <div>
-                    {b.price ? <p className="font-display text-2xl text-brown-dark">{money(b.price, b.currency)}</p> : <p className="text-sm text-charcoal-600">Available through library subscriptions</p>}
+                    {b.price ? <p className="font-display text-2xl text-brown-dark">{money(b.price, b.currency)}</p> : <p className="text-sm text-charcoal-600">{b.libraryEligible ? 'Available through library subscriptions' : 'Not currently available'}</p>}
                     <p className="text-xs text-charcoal-500 mt-1">{b.price ? 'One-off purchase · read online any time' : 'Not sold individually'}</p>
                   </div>
                   {b.price ? <Button onClick={buy} loading={buying}><ShoppingBag size={16} /> {signedIn ? 'Buy and read' : 'Sign in to buy'}</Button> : null}
                 </div>
-                <p className="flex items-start gap-2 text-xs text-charcoal-500"><Library size={14} className="mt-0.5 shrink-0" /> Library members read every published title included in their library's subscription. <Link to="/libraries" className="underline">Learn more</Link></p>
+                <p className="flex items-start gap-2 text-xs text-charcoal-500"><Library size={14} className="mt-0.5 shrink-0" /> {b.libraryEligible ? 'Included for members of subscribed libraries.' : 'This title is not part of library subscriptions.'} <Link to="/libraries" className="underline">Learn more</Link></p>
                 <FormError message={error} />
               </div>
             )}

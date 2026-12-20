@@ -12,9 +12,10 @@ namespace AmagosoDL.Api.Controllers;
 [Route("api/me")]
 [Authorize]
 [Produces("application/json")]
-public class MeController(IReaderService reader, INotificationService notifications, IAppUserContext current) : ControllerBase
+public class MeController(IReaderService reader, INotificationService notifications, IInvitationService invitations, IAppUserContext current) : ControllerBase
 {
     [HttpGet]
+    [AllowWithoutMfa] // the app needs the role to know whether to ask for the authenticator code
     public async Task<ApiResponse<MeDto>> Get(CancellationToken ct)
         => ApiResponse<MeDto>.Ok(await reader.GetMeAsync(current.UserId, await current.GetPermissionsAsync(ct), await current.GetAdministeredLibraryIdAsync(ct), ct));
 
@@ -43,6 +44,34 @@ public class MeController(IReaderService reader, INotificationService notificati
     {
         await reader.DeleteBookmarkAsync(current.UserId, id, ct);
         return new ApiResponse<object>(true, "Bookmark removed.", null);
+    }
+
+    [HttpGet("receipts")]
+    public async Task<ApiResponse<IReadOnlyList<ReceiptDto>>> Receipts(CancellationToken ct) => ApiResponse<IReadOnlyList<ReceiptDto>>.Ok(await reader.ReceiptsAsync(current.UserId, ct));
+
+    [HttpGet("receipts/{paymentId:guid}")]
+    public async Task<ApiResponse<ReceiptDto>> Receipt(Guid paymentId, CancellationToken ct) => ApiResponse<ReceiptDto>.Ok(await reader.ReceiptAsync(current.UserId, paymentId, ct));
+
+    [HttpGet("recommendations")]
+    public async Task<ApiResponse<IReadOnlyList<BookSummaryDto>>> Recommendations([FromQuery] int take = 8, CancellationToken ct = default)
+        => ApiResponse<IReadOnlyList<BookSummaryDto>>.Ok(await reader.RecommendationsAsync(current.UserId, take, ct));
+
+    [HttpGet("invitations")]
+    public async Task<ApiResponse<IReadOnlyList<MyInvitationDto>>> Invitations(CancellationToken ct)
+        => ApiResponse<IReadOnlyList<MyInvitationDto>>.Ok(await invitations.ForUserAsync(current.UserId, ct));
+
+    [HttpPost("invitations/{id:guid}/accept")]
+    public async Task<ApiResponse<object>> Accept(Guid id, CancellationToken ct)
+    {
+        await invitations.AcceptAsync(current.UserId, id, ct);
+        return new ApiResponse<object>(true, "Invitation accepted.", null);
+    }
+
+    [HttpPost("invitations/{id:guid}/decline")]
+    public async Task<ApiResponse<object>> Decline(Guid id, CancellationToken ct)
+    {
+        await invitations.DeclineAsync(current.UserId, id, ct);
+        return new ApiResponse<object>(true, "Invitation declined.", null);
     }
 
     [HttpGet("notifications")]

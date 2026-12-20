@@ -7,6 +7,8 @@ using AmagosoDL.Api.Domain;
 using AmagosoDL.Api.Integrations;
 using AmagosoDL.Api.Middleware;
 using AmagosoDL.Api.Services;
+using System.Threading.RateLimiting;
+using AmagosoDL.Api.Controllers;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +33,9 @@ dataSourceBuilder.MapEnum<SubscriptionStatus>("subscription_status");
 dataSourceBuilder.MapEnum<PaymentStatus>("payment_status");
 dataSourceBuilder.MapEnum<PlanType>("plan_type");
 dataSourceBuilder.MapEnum<BillingInterval>("billing_interval");
+dataSourceBuilder.MapEnum<InvoiceStatus>("invoice_status");
+dataSourceBuilder.MapEnum<SupportStatus>("support_status");
+dataSourceBuilder.MapEnum<SupportPriority>("support_priority");
 var dataSource = dataSourceBuilder.Build();
 
 void ConfigureDb(DbContextOptionsBuilder o) =>
@@ -63,6 +68,11 @@ builder.Services.AddScoped<IAdminPlatformService, AdminPlatformService>();
 builder.Services.AddScoped<ISuperAdminService, SuperAdminService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<IInvitationService, InvitationService>();
+builder.Services.AddScoped<IBillingService, BillingService>();
+builder.Services.AddScoped<IOperationsService, OperationsService>();
+builder.Services.AddScoped<ISupportService, SupportService>();
+if (config.GetValue("Billing:MaintenanceEnabled", true)) builder.Services.AddHostedService<BillingMaintenanceService>();
 
 builder.Services.AddHttpClient<SupabaseHttp>(c => c.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddScoped<IStorageService>(sp => sp.GetRequiredService<SupabaseHttp>());
@@ -105,6 +115,23 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
+// ------------------------------------------------------------------ rate limiting (abuse protection)
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.OnRejected = async (ctx, ct) =>
+    {
+        ctx.HttpContext.Response.ContentType = "application/json";
+        await ctx.HttpContext.Response.WriteAsJsonAsync(new ApiResponse<object>(false, "Too many requests. Please wait a moment and try again.", null, "RATE_LIMITED"), ct);
+    };
+    // Anonymous forms: per client IP. Signed-in actions: per user id.
+    static string Partition(HttpContext c) => AppUserContext.TryGetUserId(c.User, out var id) ? $"u:{id}" : $"ip:{c.Connection.RemoteIpAddress}";
+    o.AddPolicy(RateLimits.PublicForms, c => RateLimitPartition.GetFixedWindowLimiter(Partition(c),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
+    o.AddPolicy(RateLimits.Payments, c => RateLimitPartition.GetFixedWindowLimiter(Partition(c),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+});
+
 builder.Services.AddCors(o => o.AddPolicy("frontend", p =>
 {
     var origins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? ["http://localhost:5173"];
@@ -136,6 +163,7 @@ else
 app.UseCors("frontend");
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapControllers();
 
 app.Run();

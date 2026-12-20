@@ -74,6 +74,44 @@ public class ApiSecurityTests : IClassFixture<ApiFactory>
 
     // ---------------------------------------------------------------- authentication
 
+    private static readonly Dictionary<string, object> PasswordOnly = new() { ["aal"] = "aal1" };
+
+    [Theory]
+    [InlineData(UserRole.SuperAdmin, "/api/admin/books")]
+    [InlineData(UserRole.AmagosoStaff, "/api/admin/books")]
+    [InlineData(UserRole.LibraryOperationsAdmin, "/api/me/library")]
+    public async Task Employees_need_an_authenticator_app_session(UserRole role, string path)
+    {
+        var u = AddUser(role, UserStatus.Active, Permissions.BooksManage);
+        var passwordOnly = _api.ClientFor(u.Id, u.Email, PasswordOnly);
+        var r = await passwordOnly.GetAsync(path);
+        await Expect(HttpStatusCode.Forbidden, r);
+        Assert.Equal("MFA_REQUIRED", (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+        // "Who am I" still answers, so the app knows to ask for the code.
+        await Expect(HttpStatusCode.OK, await passwordOnly.GetAsync("/api/me"));
+        // Once the second factor is verified (aal2), the same request is allowed.
+        await Expect(HttpStatusCode.OK, await _api.ClientFor(u.Id, u.Email).GetAsync(path));
+    }
+
+    [Fact]
+    public async Task Library_admins_need_an_authenticator_app_session()
+    {
+        var (_, admin, _) = AddLibrary();
+        await Expect(HttpStatusCode.Forbidden, await _api.ClientFor(admin.Id, admin.Email, PasswordOnly).GetAsync("/api/library-admin/overview"));
+        await Expect(HttpStatusCode.OK, await _api.ClientFor(admin.Id, admin.Email).GetAsync("/api/library-admin/overview"));
+    }
+
+    [Fact]
+    public async Task Readers_do_not_need_an_authenticator_app()
+    {
+        var reader = AddUser(UserRole.IndividualUser);
+        var client = _api.ClientFor(reader.Id, reader.Email, PasswordOnly);
+        await Expect(HttpStatusCode.OK, await client.GetAsync("/api/me"));
+        await Expect(HttpStatusCode.OK, await client.GetAsync("/api/me/library"));
+        // A verified second factor never grants staff access on its own.
+        await Expect(HttpStatusCode.Forbidden, await _api.ClientFor(reader.Id, reader.Email).GetAsync("/api/admin/books"));
+    }
+
     [Fact]
     public async Task Public_catalogue_is_anonymous_but_account_endpoints_are_not()
     {
@@ -136,7 +174,7 @@ public class ApiSecurityTests : IClassFixture<ApiFactory>
     [Theory]
     [InlineData("/api/admin/books")]
     [InlineData("/api/admin/users")]
-    [InlineData("/api/admin/libraries")]
+    [InlineData("/api/operations/libraries")]
     [InlineData("/api/admin/transactions")]
     [InlineData("/api/admin/reports")]
     [InlineData("/api/super-admin/plans")]

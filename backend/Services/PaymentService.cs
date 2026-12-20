@@ -11,6 +11,8 @@ public interface IPaymentService
 {
     Task<CheckoutSession> StartBookPurchaseAsync(Guid userId, Guid bookId, CancellationToken ct = default);
     Task<CheckoutSession> StartLibrarySubscriptionAsync(Guid adminUserId, Guid libraryId, Guid planId, CancellationToken ct = default);
+    /// <summary>A library administrator pays one of their library's outstanding invoices online.</summary>
+    Task<CheckoutSession> StartInvoicePaymentAsync(Guid adminUserId, Guid libraryId, Guid invoiceId, CancellationToken ct = default);
     /// <summary>Applies a verified gateway result. Idempotent: replays of the same notification change nothing.</summary>
     Task<Payment> CompleteAsync(VerifiedNotification notification, string provider, CancellationToken ct = default);
     Task<PaymentStatusDto> GetStatusAsync(Guid userId, string reference, CancellationToken ct = default);
@@ -85,6 +87,27 @@ public class PaymentService(
             $"Amagoso Books {plan.Name} ({plan.BillingInterval.ToString().ToLowerInvariant()})", admin.Email, admin.FirstName, "/checkout/result"));
     }
 
+    public async Task<CheckoutSession> StartInvoicePaymentAsync(Guid adminUserId, Guid libraryId, Guid invoiceId, CancellationToken ct = default)
+    {
+        var admin = await db.Users.AsNoTracking().FirstAsync(u => u.Id == adminUserId, ct);
+        var invoice = await db.Invoices.AsNoTracking().FirstOrDefaultAsync(i => i.Id == invoiceId && i.LibraryId == libraryId, ct)
+            ?? throw new NotFoundException("Invoice not found.");
+        if (invoice.Status is not (InvoiceStatus.Pending or InvoiceStatus.Overdue)) throw new ValidationException("This invoice is not awaiting payment.");
+        if (invoice.PlanId is not { } planId) throw new ValidationException("This invoice cannot be paid online. Please contact Amagoso.");
+        if (await db.Payments.AnyAsync(p => p.InvoiceId == invoiceId && p.Provider == "manual" && p.Status == PaymentStatus.Pending, ct))
+            throw new ConflictException("A payment for this invoice is already awaiting verification.");
+        var payment = new Payment
+        {
+            UserId = adminUserId, LibraryId = libraryId, PlanId = planId, InvoiceId = invoice.Id, Amount = invoice.Amount, Currency = invoice.Currency,
+            Status = PaymentStatus.Pending, Provider = gateway.Name, Purpose = PaymentPurposes.LibrarySubscription, Reference = NewReference(),
+        };
+        db.Payments.Add(payment);
+        await db.SaveChangesAsync(ct);
+        await audit.LogAsync("payment.started", "payment", payment.Id.ToString(), $"Invoice {invoice.InvoiceNumber}", libraryId, ct);
+        return gateway.CreateCheckout(new CheckoutRequest(payment.Reference!, invoice.Amount, invoice.Currency,
+            $"Amagoso Books invoice {invoice.InvoiceNumber}", admin.Email, admin.FirstName, "/checkout/result"));
+    }
+
     public decimal? ExpectedAmount(string reference) =>
         db.Payments.AsNoTracking().Where(p => p.Reference == reference).Select(p => (decimal?)p.Amount).FirstOrDefault();
 
@@ -149,6 +172,13 @@ public class PaymentService(
     private async Task GrantBookAsync(Payment payment, CancellationToken ct)
     {
         if (payment.UserId is not { } userId || payment.BookId is not { } bookId) throw new ValidationException("Book purchase is missing user or book.");
+        var title = await db.Books.AsNoTracking().Where(b => b.Id == bookId).Select(b => b.Title).FirstAsync(ct);
+        var now = clock.GetUtcNow().UtcDateTime;
+        // The paid invoice doubles as the reader's receipt.
+        var invoice = new Invoice { UserId = userId, PaymentId = payment.Id, InvoiceNumber = BillingService.NewInvoiceNumber(now), Amount = payment.Amount,
+            Currency = payment.Currency, Status = InvoiceStatus.Paid, Description = $"Book: {title}", DueDate = now, PaidAt = now };
+        db.Invoices.Add(invoice);
+        payment.InvoiceId = invoice.Id;
         var existing = await db.BookEntitlements.FirstOrDefaultAsync(e => e.UserId == userId && e.BookId == bookId, ct);
         if (existing is null)
         {
@@ -168,30 +198,8 @@ public class PaymentService(
         if (payment.LibraryId is not { } libraryId) throw new ValidationException("Subscription payment is missing the library.");
         if (payment.PlanId is not { } planId) throw new ValidationException("Subscription payment is missing the plan.");
         var plan = await db.Plans.AsNoTracking().FirstAsync(p => p.Id == planId, ct);
-
-        var today = clock.GetUtcNow().UtcDateTime.Date;
-        var current = await db.Subscriptions
-            .Where(s => s.LibraryId == libraryId && s.Status == SubscriptionStatus.Active)
-            .OrderByDescending(s => s.EndDate).FirstOrDefaultAsync(ct);
-
-        var from = current?.EndDate is { } end && end >= today ? end : today;
-        var until = plan.BillingInterval == BillingInterval.Yearly ? from.AddYears(1) : from.AddMonths(1);
-
-        if (current is not null && current.PlanId == plan.Id)
-        {
-            current.EndDate = until;
-            payment.SubscriptionId = current.Id;
-        }
-        else
-        {
-            if (current is not null) current.Status = SubscriptionStatus.Cancelled;
-            var sub = new Subscription { LibraryId = libraryId, PlanId = plan.Id, Status = SubscriptionStatus.Active, StartDate = today, EndDate = until, Provider = payment.Provider };
-            db.Subscriptions.Add(sub);
-            payment.SubscriptionId = sub.Id = Guid.NewGuid();
-        }
-
-        var library = await db.Libraries.FirstAsync(l => l.Id == libraryId, ct);
-        if (library.Status is LibraryStatus.Pending or LibraryStatus.Inactive) library.Status = LibraryStatus.Active;
+        var invoice = payment.InvoiceId is { } iid ? await db.Invoices.FirstOrDefaultAsync(i => i.Id == iid, ct) : null;
+        await SubscriptionLifecycle.ApplyPaidPlanAsync(db, libraryId, plan, payment, invoice, clock.GetUtcNow().UtcDateTime, ct);
     }
 
     public async Task<PaymentStatusDto> GetStatusAsync(Guid userId, string reference, CancellationToken ct = default)

@@ -11,8 +11,10 @@ public interface IAdminContentService
 {
     Task<PagedResult<AdminBookDto>> BooksAsync(string? search, string? status, int page, int pageSize, CancellationToken ct = default);
     Task<AdminBookDto> GetBookAsync(Guid id, CancellationToken ct = default);
-    Task<AdminBookDto> CreateBookAsync(UpsertBookRequest request, CancellationToken ct = default);
-    Task<AdminBookDto> UpdateBookAsync(Guid id, UpsertBookRequest request, CancellationToken ct = default);
+    // canSetPrice: caller holds books.pricing; otherwise any submitted price is ignored.
+    Task<AdminBookDto> CreateBookAsync(UpsertBookRequest request, bool canSetPrice, CancellationToken ct = default);
+    Task<AdminBookDto> UpdateBookAsync(Guid id, UpsertBookRequest request, bool canSetPrice, CancellationToken ct = default);
+    Task<AdminBookDto> SetFeaturedAsync(Guid id, bool featured, CancellationToken ct = default);
     Task<AdminBookDto> SetBookStatusAsync(Guid id, string status, CancellationToken ct = default);
     Task<AdminBookDto> UploadBookFileAsync(Guid id, IFormFile file, CancellationToken ct = default);
     Task<AdminBookDto> UploadCoverAsync(Guid id, IFormFile file, CancellationToken ct = default);
@@ -30,8 +32,9 @@ public class AdminContentService(AppDbContext db, IStorageService storage, IAudi
 {
     private const long MaxBookBytes = 100L * 1024 * 1024;
     private const long MaxCoverBytes = 5L * 1024 * 1024;
-    // PDF only: the web reader renders PDF (pdf.js). Add EPUB here only together with an EPUB reader.
-    private static readonly Dictionary<string, string> BookTypes = new(StringComparer.OrdinalIgnoreCase) { [".pdf"] = "application/pdf" };
+    // The web reader renders PDF (pdf.js) and EPUB (epub.js).
+    private static readonly Dictionary<string, string> BookTypes = new(StringComparer.OrdinalIgnoreCase)
+        { [".pdf"] = "application/pdf", [".epub"] = "application/epub+zip" };
     private static readonly Dictionary<string, string> CoverTypes = new(StringComparer.OrdinalIgnoreCase)
         { [".jpg"] = "image/jpeg", [".jpeg"] = "image/jpeg", [".png"] = "image/png", [".webp"] = "image/webp" };
 
@@ -55,11 +58,12 @@ public class AdminContentService(AppDbContext db, IStorageService storage, IAudi
     public async Task<AdminBookDto> GetBookAsync(Guid id, CancellationToken ct = default) =>
         (await LoadAsync([id], ct)).GetValueOrDefault(id) ?? throw new NotFoundException("Book not found.");
 
-    public async Task<AdminBookDto> CreateBookAsync(UpsertBookRequest r, CancellationToken ct = default)
+    public async Task<AdminBookDto> CreateBookAsync(UpsertBookRequest r, bool canSetPrice, CancellationToken ct = default)
     {
         await ValidateRefsAsync(r, ct);
-        var book = new Book { Status = BookStatus.Draft };
-        Apply(book, r);
+        // book_file_path is NOT NULL in the live schema: "" means no file uploaded yet.
+        var book = new Book { Status = BookStatus.Draft, BookFilePath = "" };
+        Apply(book, r, canSetPrice);
         db.Books.Add(book);
         await SyncCollectionsAsync(book.Id, r.CollectionIds, ct);
         await db.SaveChangesAsync(ct);
@@ -67,11 +71,11 @@ public class AdminContentService(AppDbContext db, IStorageService storage, IAudi
         return await GetBookAsync(book.Id, ct);
     }
 
-    public async Task<AdminBookDto> UpdateBookAsync(Guid id, UpsertBookRequest r, CancellationToken ct = default)
+    public async Task<AdminBookDto> UpdateBookAsync(Guid id, UpsertBookRequest r, bool canSetPrice, CancellationToken ct = default)
     {
         var book = await db.Books.FirstOrDefaultAsync(b => b.Id == id, ct) ?? throw new NotFoundException("Book not found.");
         await ValidateRefsAsync(r, ct);
-        Apply(book, r);
+        Apply(book, r, canSetPrice);
         if (book.Status == BookStatus.Published) EnsurePublishable(book);
         await SyncCollectionsAsync(book.Id, r.CollectionIds, ct);
         await db.SaveChangesAsync(ct);
@@ -88,22 +92,36 @@ public class AdminContentService(AppDbContext db, IStorageService storage, IAudi
             EnsurePublishable(book);
             book.PublishedAt ??= clock.GetUtcNow().UtcDateTime;
         }
+        if (target == BookStatus.Processing) throw new ValidationException("Invalid status.");
         book.Status = target;
         await db.SaveChangesAsync(ct);
         await audit.LogAsync($"book.{status}", "book", id.ToString(), book.Title, ct: ct);
         return await GetBookAsync(id, ct);
     }
 
+    public async Task<AdminBookDto> SetFeaturedAsync(Guid id, bool featured, CancellationToken ct = default)
+    {
+        var book = await db.Books.FirstOrDefaultAsync(b => b.Id == id, ct) ?? throw new NotFoundException("Book not found.");
+        book.IsFeatured = featured;
+        await db.SaveChangesAsync(ct);
+        await audit.LogAsync(featured ? "book.featured" : "book.unfeatured", "book", id.ToString(), book.Title, ct: ct);
+        return await GetBookAsync(id, ct);
+    }
+
     public async Task<AdminBookDto> UploadBookFileAsync(Guid id, IFormFile file, CancellationToken ct = default)
     {
         var book = await db.Books.FirstOrDefaultAsync(b => b.Id == id, ct) ?? throw new NotFoundException("Book not found.");
-        var (ext, type) = CheckFile(file, BookTypes, MaxBookBytes, "PDF");
+        var (ext, type) = CheckFile(file, BookTypes, MaxBookBytes, "PDF or EPUB");
         await using var stream = file.OpenReadStream();
+        // Validate content, not just the extension.
         if (ext == ".pdf" && !await StartsWithAsync(stream, "%PDF"u8.ToArray(), ct)) throw new ValidationException("The file is not a valid PDF.");
+        if (ext == ".epub" && !await IsEpubAsync(stream, ct)) throw new ValidationException("The file is not a valid EPUB.");
         // A new object name per upload, so replacing a file never serves a stale cached copy.
         var path = $"books/{id}/{Guid.NewGuid():N}{ext}";
         await storage.UploadBookFileAsync(path, stream, type, ct);
         book.BookFilePath = path;
+        book.FileFormat = ext.TrimStart('.');
+        book.FileSizeBytes = file.Length;
         await db.SaveChangesAsync(ct);
         await audit.LogAsync("book.file_uploaded", "book", id.ToString(), $"{file.FileName} ({file.Length} bytes)", ct: ct);
         return await GetBookAsync(id, ct);
@@ -184,16 +202,20 @@ public class AdminContentService(AppDbContext db, IStorageService storage, IAudi
     private async Task<Dictionary<Guid, AdminBookDto>> LoadAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         var rows = await db.Books.AsNoTracking().Where(b => ids.Contains(b.Id))
-            .Select(b => new AdminBookDto(b.Id, b.Title, b.AuthorName, b.Description, b.CoverUrl, b.BookFilePath != null,
-                b.Isbn, b.Publisher, b.PublicationYear, b.LanguageId, b.Language != null ? b.Language.Name : null,
-                b.GenreId, b.Genre != null ? b.Genre.Name : null, b.Price, b.Currency, b.Status.ToString().ToLower(),
-                b.IsFeatured, b.IsNew, b.IsPopular, b.CollectionBooks.Select(c => c.CollectionId).ToList(),
-                b.CreatedAt, b.UpdatedAt, b.PublishedAt))
+            .Select(b => new { Book = b, Language = b.Language != null ? b.Language.Name : null, Genre = b.Genre != null ? b.Genre.Name : null,
+                Collections = b.CollectionBooks.Select(c => c.CollectionId).ToList() })
             .ToListAsync(ct);
-        return rows.ToDictionary(r => r.Id);
+        return rows.ToDictionary(r => r.Book.Id, r =>
+        {
+            var b = r.Book;
+            return new AdminBookDto(b.Id, b.Title, b.AuthorName, b.Description, b.CoverUrl, b.HasFile,
+                b.Isbn, b.Publisher, b.PublicationYear, b.LanguageId, r.Language, b.GenreId, r.Genre, b.Price, b.Currency,
+                b.Status.ToString().ToLowerInvariant(), b.IsFeatured, b.IsNew, b.IsPopular, r.Collections, b.CreatedAt, b.UpdatedAt, b.PublishedAt,
+                b.PageCount, b.LibraryEligible, b.FileFormat, b.FileSizeBytes, PublishBlockers(b));
+        });
     }
 
-    private static void Apply(Book b, UpsertBookRequest r)
+    private static void Apply(Book b, UpsertBookRequest r, bool canSetPrice)
     {
         b.Title = r.Title.Trim();
         b.AuthorName = Clean(r.AuthorName);
@@ -203,7 +225,9 @@ public class AdminContentService(AppDbContext db, IStorageService storage, IAudi
         b.PublicationYear = r.PublicationYear;
         b.LanguageId = r.LanguageId;
         b.GenreId = r.GenreId;
-        b.Price = r.Price is > 0 ? decimal.Round(r.Price.Value, 2) : null;
+        if (canSetPrice) b.Price = r.Price is > 0 ? decimal.Round(r.Price.Value, 2) : null;
+        b.PageCount = r.PageCount;
+        b.LibraryEligible = r.LibraryEligible;
         b.IsFeatured = r.IsFeatured;
         b.IsNew = r.IsNew;
         b.IsPopular = r.IsPopular;
@@ -229,6 +253,12 @@ public class AdminContentService(AppDbContext db, IStorageService storage, IAudi
 
     private static void EnsurePublishable(Book b)
     {
+        var missing = PublishBlockers(b);
+        if (missing.Count > 0) throw new ValidationException($"Cannot publish: add the {string.Join(", ", missing)} first.");
+    }
+
+    public static List<string> PublishBlockers(Book b)
+    {
         var missing = new List<string>();
         if (string.IsNullOrWhiteSpace(b.AuthorName)) missing.Add("author");
         if (string.IsNullOrWhiteSpace(b.Description)) missing.Add("description");
@@ -236,7 +266,18 @@ public class AdminContentService(AppDbContext db, IStorageService storage, IAudi
         if (b.GenreId is null) missing.Add("genre");
         if (string.IsNullOrWhiteSpace(b.CoverUrl)) missing.Add("cover image");
         if (string.IsNullOrWhiteSpace(b.BookFilePath)) missing.Add("book file");
-        if (missing.Count > 0) throw new ValidationException($"Cannot publish: add the {string.Join(", ", missing)} first.");
+        if (b.Price is null && !b.LibraryEligible) missing.Add("price or library eligibility (otherwise nobody can access it)");
+        return missing;
+    }
+
+    /// <summary>EPUB = ZIP whose first entry is an uncompressed "mimetype" file containing application/epub+zip.</summary>
+    private static async Task<bool> IsEpubAsync(Stream s, CancellationToken ct)
+    {
+        var buf = new byte[58];
+        var read = await s.ReadAtLeastAsync(buf, buf.Length, throwOnEndOfStream: false, ct);
+        if (s.CanSeek) s.Position = 0;
+        return read == buf.Length && buf.AsSpan(0, 4).SequenceEqual("PK"u8)
+               && System.Text.Encoding.ASCII.GetString(buf, 30, 28) == "mimetypeapplication/epub+zip";
     }
 
     private static (string Ext, string Type) CheckFile(IFormFile file, Dictionary<string, string> allowed, long maxBytes, string label)

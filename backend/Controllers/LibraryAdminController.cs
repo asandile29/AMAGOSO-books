@@ -34,8 +34,21 @@ public class LibraryAdminController(ILibraryAdminService service, IAppUserContex
         => ApiResponse<PagedResult<MemberDto>>.Ok(await service.MembersAsync(await LibraryId(ct), search, status, page, pageSize, ct));
 
     [HttpPost("members/invite")]
-    public async Task<ApiResponse<MemberDto>> Invite(InviteMemberRequest request, CancellationToken ct)
-        => ApiResponse<MemberDto>.Ok(await service.InviteAsync(await LibraryId(ct), current.UserId, request, ct), "Member added.");
+    public async Task<ApiResponse<InvitationDto>> Invite(InviteMemberRequest request, CancellationToken ct)
+        => ApiResponse<InvitationDto>.Ok(await service.InviteAsync(await LibraryId(ct), current.UserId, request, ct),
+            "Invitation sent. They join the library when they accept it.");
+
+    [HttpGet("members/{membershipId:guid}")]
+    public async Task<ApiResponse<MemberDetailDto>> Member(Guid membershipId, CancellationToken ct)
+        => ApiResponse<MemberDetailDto>.Ok(await service.MemberAsync(await LibraryId(ct), membershipId, ct));
+
+    [HttpPut("members/{membershipId:guid}")]
+    public async Task<ApiResponse<MemberDetailDto>> UpdateMember(Guid membershipId, UpdateMemberRequest request, CancellationToken ct)
+        => ApiResponse<MemberDetailDto>.Ok(await service.UpdateMemberAsync(await LibraryId(ct), membershipId, request, ct), "Member updated.");
+
+    [HttpPost("invitations/{id:guid}/resend")]
+    public async Task<ApiResponse<InvitationDto>> ResendInvitation(Guid id, CancellationToken ct)
+        => ApiResponse<InvitationDto>.Ok(await service.ResendInvitationAsync(await LibraryId(ct), id, ct), "Invitation resent.");
 
     [HttpPut("members/{membershipId:guid}/status")]
     public async Task<ApiResponse<object>> SetStatus(Guid membershipId, SetStatusRequest request, CancellationToken ct)

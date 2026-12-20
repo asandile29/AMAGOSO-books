@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, Building2, CreditCard, Plus, Search, Users } from 'lucide-react'
-import { adminApi, catalogueApi, toApiError } from '@/lib/api'
+import { BookOpen, CreditCard, FileText, Search, Users } from 'lucide-react'
+import { adminApi, toApiError } from '@/lib/api'
 import { useAsync } from '@/lib/useAsync'
-import { date, dateTime, isoDay, money, titleCase } from '@/lib/format'
-import { can, isSuperAdmin, ROLE_LABELS } from '@/lib/roles'
+import { date, dateTime, money, titleCase } from '@/lib/format'
+import { can, canAny, isSuperAdmin, ROLE_LABELS } from '@/lib/roles'
 import { useAuth } from '@/store/auth'
 import { toast } from '@/store/toast'
-import type { AdminLibrary, AdminUser, ApiRole } from '@/lib/types'
+import type { AdminUser, ApiRole } from '@/lib/types'
 import {
-  AsyncView, Badge, Button, Card, ConfirmDialog, EmptyState, Field, FormError, Input, Modal, PageHeader, Pagination, Select, StatCard, Table, Td,
+  AsyncView, Badge, Button, Card, ConfirmDialog, EmptyState, Input, PageHeader, Pagination, Select, StatCard, Table, Td,
 } from '@/components/ui'
 
 function SearchBar({ value, onChange, onSubmit, placeholder }: { value: string; onChange: (v: string) => void; onSubmit: () => void; placeholder: string }) {
@@ -22,195 +22,62 @@ function SearchBar({ value, onChange, onSubmit, placeholder }: { value: string; 
   )
 }
 
-// ---------------------------------------------------------------- overview
+// ---------------------------------------------------------------- content overview
 export function AdminOverviewPage() {
   const { me } = useAuth()
   const showReports = can(me, 'reports.view')
+  const canBooks = can(me, 'books.manage')
   const report = useAsync(() => (showReports ? adminApi.reports() : Promise.resolve(null)), [showReports])
+  const drafts = useAsync(() => (canBooks ? adminApi.books({ status: 'draft', pageSize: 6 }) : Promise.resolve(null)), [canBooks])
   const links = [
-    can(me, 'books.manage') && { to: '/dashboard/admin/books/new', label: 'Add a book' },
-    can(me, 'libraries.manage') && { to: '/dashboard/admin/libraries', label: 'Manage libraries' },
-    can(me, 'users.manage') && { to: '/dashboard/admin/users', label: 'Manage users' },
-    can(me, 'transactions.view') && { to: '/dashboard/admin/transactions', label: 'View transactions' },
+    canBooks && { to: '/dashboard/admin/books/new', label: 'Add a book' },
+    can(me, 'catalogue.manage') && { to: '/dashboard/admin/collections', label: 'Curate collections' },
+    canAny(me, 'support.content', 'support.manage') && { to: '/dashboard/support-desk', label: 'Content support tickets' },
   ].filter(Boolean) as { to: string; label: string }[]
 
   return (
     <div>
-      <PageHeader title="Administration" subtitle={`Signed in as ${me ? ROLE_LABELS[me.role] : ''}`} />
+      <PageHeader eyebrow="Content workspace" title={`Good to see you${me?.firstName ? `, ${me.firstName}` : ''}`} subtitle="Prepare, publish and curate the Amagoso catalogue." />
       {showReports && (
         <AsyncView state={report}>
           {(r) => r && (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
-              <StatCard label="Published books" value={r.publishedBooks} hint={`${r.draftBooks} drafts`} icon={<BookOpen size={18} />} />
-              <StatCard label="Active libraries" value={r.activeLibraries} hint={`${r.activeSubscriptions} active subscriptions`} icon={<Building2 size={18} />} />
-              <StatCard label="Users" value={r.totalUsers} hint={`${r.individualUsers} individual readers`} icon={<Users size={18} />} />
-              <StatCard label="Revenue (30 days)" value={money(r.revenue30d)} hint={`${r.booksSold30d} books sold`} icon={<CreditCard size={18} />} />
+              <StatCard tone="dark" label="Published books" value={r.publishedBooks} hint={`${r.totalBooks} in the catalogue`} icon={<BookOpen size={18} />} />
+              <StatCard label="Drafts" value={r.draftBooks} hint="waiting to be completed" icon={<FileText size={18} />} to={canBooks ? '/dashboard/admin/books' : undefined} />
+              <StatCard label="Reading sessions" value={r.readingSessions30d} hint="last 30 days" icon={<Users size={18} />} />
+              <StatCard label="Books sold" value={r.booksSold30d} hint="last 30 days" icon={<CreditCard size={18} />} />
             </div>
           )}
         </AsyncView>
       )}
-      {links.length > 0 && (
-        <Card title="Quick actions">
-          <div className="flex flex-wrap gap-3">{links.map((l) => <Link key={l.to} to={l.to} className="btn-secondary text-sm">{l.label}</Link>)}</div>
-        </Card>
-      )}
-      {!showReports && links.length === 0 && <EmptyState title="No permissions assigned" message="Ask a super administrator to grant you permissions." />}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------- libraries
-export function AdminLibrariesPage() {
-  const [search, setSearch] = useState('')
-  const [query, setQuery] = useState('')
-  const [status, setStatus] = useState('')
-  const [page, setPage] = useState(1)
-  const libraries = useAsync(() => adminApi.libraries({ search: query, status, page, pageSize: 25 }), [query, status, page])
-  const [creating, setCreating] = useState(false)
-  const [managing, setManaging] = useState<AdminLibrary | null>(null)
-
-  return (
-    <div>
-      <PageHeader title="Libraries" subtitle="Institutions, their administrators and subscriptions." actions={<Button onClick={() => setCreating(true)}><Plus size={16} /> New library</Button>} />
-      <div className="flex flex-col sm:flex-row gap-3 mb-5">
-        <SearchBar value={search} onChange={setSearch} onSubmit={() => { setPage(1); setQuery(search.trim()) }} placeholder="Library name, email or city" />
-        <Select aria-label="Status" className="sm:w-48" value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }}>
-          <option value="">All statuses</option>{['active', 'pending', 'suspended', 'inactive', 'rejected'].map((s) => <option key={s} value={s}>{titleCase(s)}</option>)}
-        </Select>
-      </div>
-      <AsyncView state={libraries} isEmpty={(d) => d.items.length === 0} empty={<EmptyState title="No libraries" action={<Button onClick={() => setCreating(true)}>Create a library</Button>} />}>
-        {(d) => (
-          <>
-            <Table head={['Library', 'Location', 'Members', 'Subscription', 'Status', '']}>
-              {d.items.map((l) => (
-                <tr key={l.id}>
-                  <Td><p className="font-medium text-brown-dark">{l.name}</p><p className="text-xs text-charcoal-500">{l.email ?? '—'}</p></Td>
-                  <Td>{[l.city, l.province].filter(Boolean).join(', ') || '—'}</Td>
-                  <Td>{l.memberCount}</Td>
-                  <Td>{l.subscription ? <span className="text-sm">{l.subscription.planName} · until {date(l.subscription.endDate)}</span> : <span className="text-charcoal-400">None</span>}</Td>
-                  <Td><Badge value={l.status} /></Td>
-                  <Td className="text-right"><Button size="sm" variant="ghost" onClick={() => setManaging(l)}>Manage</Button></Td>
-                </tr>
-              ))}
-            </Table>
-            <Pagination page={d.page} totalPages={d.totalPages} onChange={setPage} />
-          </>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        {canBooks ? (
+          <Card title="Drafts in progress" actions={<Link to="/dashboard/admin/books" className="text-sm text-gold-700 hover:text-brown-dark">All books</Link>}>
+            <AsyncView state={drafts} isEmpty={(d) => !d || d.items.length === 0} empty={<p className="text-sm text-charcoal-500">No drafts — every book is published or archived.</p>}>
+              {(d) => d && (
+                <ul className="divide-y divide-sand/70">
+                  {d.items.map((b) => (
+                    <li key={b.id} className="flex items-center justify-between gap-3 py-3">
+                      <div className="min-w-0">
+                        <p className="font-medium text-brown-dark truncate">{b.title}</p>
+                        <p className="text-xs text-charcoal-500">{b.publishBlockers.length ? `Still needs: ${b.publishBlockers.join(', ')}` : 'Ready to publish'}</p>
+                      </div>
+                      <Link to={`/dashboard/admin/books/${b.id}`} className="text-sm text-gold-700 hover:text-brown-dark shrink-0">Open</Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </AsyncView>
+          </Card>
+        ) : <div />}
+        {links.length > 0 && (
+          <Card title="Shortcuts">
+            <div className="flex flex-col gap-2">{links.map((l) => <Link key={l.to} to={l.to} className="btn-secondary text-sm !justify-start">{l.label}</Link>)}</div>
+          </Card>
         )}
-      </AsyncView>
-      <CreateLibraryModal open={creating} onClose={() => setCreating(false)} onCreated={libraries.reload} />
-      {managing && <ManageLibraryModal library={managing} onClose={() => setManaging(null)} onChanged={(l) => { setManaging(l); libraries.reload() }} />}
+      </div>
+      {!showReports && links.length === 0 && <EmptyState title="No permissions assigned yet" message="Ask a super administrator to grant you content permissions." />}
     </div>
-  )
-}
-
-function CreateLibraryModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
-  const blank = { name: '', email: '', phone: '', province: '', city: '', address: '', adminEmail: '', adminFirstName: '', adminLastName: '' }
-  const [form, setForm] = useState(blank)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const set = (k: keyof typeof blank) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value })
-  const save = async () => {
-    setBusy(true)
-    setError(null)
-    const n = (v: string) => v.trim() || null
-    try {
-      await adminApi.createLibrary({ name: form.name.trim(), email: n(form.email), phone: n(form.phone), province: n(form.province), city: n(form.city), address: n(form.address), adminEmail: n(form.adminEmail), adminFirstName: n(form.adminFirstName), adminLastName: n(form.adminLastName) })
-      toast.success(form.adminEmail ? `Library created and ${form.adminEmail} invited as administrator.` : 'Library created.')
-      setForm(blank)
-      onCreated()
-      onClose()
-    } catch (e) {
-      setError(toApiError(e).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <Modal wide open={open} onClose={onClose} title="New library"
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button loading={busy} disabled={form.name.trim().length < 2} onClick={save}>Create library</Button></>}>
-      <div className="space-y-4">
-        <Field label="Library name">{(id) => <Input id={id} value={form.name} onChange={set('name')} />}</Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Email">{(id) => <Input id={id} type="email" value={form.email} onChange={set('email')} />}</Field>
-          <Field label="Phone">{(id) => <Input id={id} value={form.phone} onChange={set('phone')} />}</Field>
-          <Field label="City">{(id) => <Input id={id} value={form.city} onChange={set('city')} />}</Field>
-          <Field label="Province">{(id) => <Input id={id} value={form.province} onChange={set('province')} />}</Field>
-        </div>
-        <Field label="Address">{(id) => <Input id={id} value={form.address} onChange={set('address')} />}</Field>
-        <div className="rounded-xl border border-brown-border/60 bg-brown-warm p-4 space-y-3">
-          <p className="text-sm font-semibold text-brown-dark">Library administrator (optional)</p>
-          <p className="text-xs text-charcoal-500">They receive an invitation email to set a password, and are given the library administrator role.</p>
-          <Field label="Administrator email">{(id) => <Input id={id} type="email" value={form.adminEmail} onChange={set('adminEmail')} />}</Field>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="First name">{(id) => <Input id={id} value={form.adminFirstName} onChange={set('adminFirstName')} />}</Field>
-            <Field label="Last name">{(id) => <Input id={id} value={form.adminLastName} onChange={set('adminLastName')} />}</Field>
-          </div>
-        </div>
-        <FormError message={error} />
-      </div>
-    </Modal>
-  )
-}
-
-function ManageLibraryModal({ library, onClose, onChanged }: { library: AdminLibrary; onClose: () => void; onChanged: (l: AdminLibrary) => void }) {
-  const plans = useAsync(() => catalogueApi.plans(), [])
-  const today = new Date()
-  const [grant, setGrant] = useState({ planId: '', startDate: isoDay(today), endDate: isoDay(new Date(today.getFullYear() + 1, today.getMonth(), today.getDate())) })
-  const [admin, setAdmin] = useState({ email: '', firstName: '', lastName: '' })
-  const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [statusTarget, setStatusTarget] = useState<string | null>(null)
-
-  const run = async (key: string, fn: () => Promise<void>) => {
-    setBusy(key)
-    setError(null)
-    try { await fn() } catch (e) { setError(toApiError(e).message) } finally { setBusy(null) }
-  }
-
-  return (
-    <Modal wide open onClose={onClose} title={library.name}>
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span>Status: <Badge value={library.status} /></span>
-          {['active', 'suspended', 'inactive', 'rejected'].filter((s) => s !== library.status).map((s) => (
-            <Button key={s} size="sm" variant={s === 'active' ? 'primary' : 'secondary'} onClick={() => setStatusTarget(s)}>{s === 'active' ? 'Activate' : titleCase(s)}</Button>
-          ))}
-        </div>
-        <div className="rounded-xl border border-brown-border/60 p-4">
-          <p className="font-semibold text-brown-dark text-sm mb-1">Record a subscription</p>
-          <p className="text-xs text-charcoal-500 mb-3">For subscriptions paid outside the platform (e.g. invoice or EFT). It is logged in the audit trail.{library.subscription ? ` Current: ${library.subscription.planName} until ${date(library.subscription.endDate)}.` : ''}</p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Plan">{(id) => (
-              <Select id={id} value={grant.planId} onChange={(e) => setGrant({ ...grant, planId: e.target.value })}>
-                <option value="">Select…</option>{plans.data?.filter((p) => p.type === 'library').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </Select>
-            )}</Field>
-            <Field label="Start">{(id) => <Input id={id} type="date" value={grant.startDate} onChange={(e) => setGrant({ ...grant, startDate: e.target.value })} />}</Field>
-            <Field label="End">{(id) => <Input id={id} type="date" value={grant.endDate} onChange={(e) => setGrant({ ...grant, endDate: e.target.value })} />}</Field>
-          </div>
-          <Button size="sm" className="mt-3" disabled={!grant.planId} loading={busy === 'grant'}
-            onClick={() => run('grant', async () => { onChanged(await adminApi.grantSubscription(library.id, grant)); toast.success('Subscription recorded.') })}>Save subscription</Button>
-        </div>
-        <div className="rounded-xl border border-brown-border/60 p-4">
-          <p className="font-semibold text-brown-dark text-sm mb-1">Assign a library administrator</p>
-          <p className="text-xs text-charcoal-500 mb-3">New people get an invitation email. Staff accounts cannot be assigned.</p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Email">{(id) => <Input id={id} type="email" value={admin.email} onChange={(e) => setAdmin({ ...admin, email: e.target.value })} />}</Field>
-            <Field label="First name">{(id) => <Input id={id} value={admin.firstName} onChange={(e) => setAdmin({ ...admin, firstName: e.target.value })} />}</Field>
-            <Field label="Last name">{(id) => <Input id={id} value={admin.lastName} onChange={(e) => setAdmin({ ...admin, lastName: e.target.value })} />}</Field>
-          </div>
-          <Button size="sm" className="mt-3" disabled={!admin.email} loading={busy === 'admin'}
-            onClick={() => run('admin', async () => { await adminApi.assignLibraryAdmin(library.id, { email: admin.email.trim(), firstName: admin.firstName || undefined, lastName: admin.lastName || undefined }); setAdmin({ email: '', firstName: '', lastName: '' }); toast.success('Library administrator assigned.') })}>Assign administrator</Button>
-        </div>
-        <FormError message={error} />
-      </div>
-      <ConfirmDialog open={!!statusTarget} onClose={() => setStatusTarget(null)} danger={statusTarget !== 'active'}
-        title={`${statusTarget === 'active' ? 'Activate' : titleCase(statusTarget ?? '')} ${library.name}?`} confirmLabel="Confirm"
-        message={statusTarget === 'active' ? 'Members regain access if the library has an active subscription.' : 'All members of this library lose library access immediately. Their personal accounts and purchases are not affected.'}
-        onConfirm={async () => {
-          try { onChanged(await adminApi.setLibraryStatus(library.id, statusTarget!)); toast.success('Library status updated.') } catch (e) { throw toApiError(e) }
-        }} />
-    </Modal>
   )
 }
 
@@ -225,7 +92,8 @@ export function AdminUsersPage() {
   const users = useAsync(() => adminApi.users({ search: query, role, status, page, pageSize: 25 }), [query, role, status, page])
   const [pending, setPending] = useState<{ user: AdminUser; status: 'active' | 'suspended' } | null>(null)
 
-  const canChange = (u: AdminUser) => u.id !== me?.id && u.role !== 'SUPER_ADMIN' && (isSuperAdmin(me) || (u.role !== 'AMAGOSO_STAFF'))
+  const employeeRoles: ApiRole[] = ['SUPER_ADMIN', 'AMAGOSO_STAFF', 'LIBRARY_OPERATIONS_ADMIN']
+  const canChange = (u: AdminUser) => u.id !== me?.id && u.role !== 'SUPER_ADMIN' && (isSuperAdmin(me) || !employeeRoles.includes(u.role))
 
   return (
     <div>

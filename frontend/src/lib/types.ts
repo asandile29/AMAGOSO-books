@@ -1,6 +1,6 @@
 // Mirrors backend/DTOs/DTOs.cs (ASP.NET serialises camelCase). Keep in sync with the API.
 
-export type ApiRole = 'SUPER_ADMIN' | 'AMAGOSO_STAFF' | 'LIBRARY_ADMIN' | 'LIBRARY_USER' | 'INDIVIDUAL_USER'
+export type ApiRole = 'SUPER_ADMIN' | 'AMAGOSO_STAFF' | 'LIBRARY_OPERATIONS_ADMIN' | 'LIBRARY_ADMIN' | 'LIBRARY_USER' | 'INDIVIDUAL_USER'
 
 export interface ApiEnvelope<T> {
   success: boolean
@@ -48,6 +48,9 @@ export interface BookDetail extends BookSummary {
   publisher?: string | null
   collections: { id: string; name: string }[]
   access?: BookAccess | null
+  pageCount?: number | null
+  libraryEligible: boolean
+  fileFormat?: string | null
 }
 
 export interface Lookup {
@@ -84,7 +87,7 @@ export interface Plan {
   type: 'individual' | 'library'
   price: number
   currency: string
-  billingInterval: 'monthly' | 'yearly'
+  billingInterval: 'monthly' | 'quarterly' | 'yearly'
   maxUsers?: number | null
   isActive: boolean
 }
@@ -97,7 +100,9 @@ export interface CatalogueQuery {
   genreId?: string
   collectionId?: string
   featured?: boolean
-  sort?: '' | 'title' | 'year' | 'price'
+  popular?: boolean
+  new?: boolean
+  sort?: '' | 'title' | 'year' | 'price' | 'popular'
 }
 
 // ---------------------------------------------------------------- me / reader
@@ -173,6 +178,7 @@ export interface ReadSession {
   expiresAt: string
   via: string
   progress?: Progress | null
+  format: 'pdf' | 'epub' | string
 }
 
 export interface AppNotification {
@@ -232,9 +238,31 @@ export interface Member {
 export interface Invitation {
   id: string
   email: string
+  role: string
   status: string
   expiresAt: string
   createdAt: string
+  sendCount: number
+  lastSentAt: string
+}
+
+export interface MyInvitation {
+  id: string
+  libraryId: string
+  libraryName: string
+  role: string
+  expiresAt: string
+  createdAt: string
+}
+
+export interface MemberDetail {
+  member: Member
+  phone?: string | null
+  memberNumber?: string | null
+  readingSessions: number
+  minutesRead: number
+  booksStarted: number
+  lastReadAt?: string | null
 }
 
 export interface Subscription {
@@ -255,6 +283,7 @@ export interface LibrarySubscriptionOverview {
   memberLimit?: number | null
   payments: Purchase[]
   availablePlans: Plan[]
+  invoices: Invoice[]
 }
 
 export interface Activity {
@@ -315,7 +344,7 @@ export interface AdminBook {
   genre?: string | null
   price?: number | null
   currency: string
-  status: 'draft' | 'published' | 'archived'
+  status: 'draft' | 'processing' | 'published' | 'unpublished' | 'archived'
   isFeatured: boolean
   isNew: boolean
   isPopular: boolean
@@ -323,6 +352,11 @@ export interface AdminBook {
   createdAt: string
   updatedAt: string
   publishedAt?: string | null
+  pageCount?: number | null
+  libraryEligible: boolean
+  fileFormat?: string | null
+  fileSizeBytes?: number | null
+  publishBlockers: string[]
 }
 
 export interface BookForm {
@@ -339,6 +373,8 @@ export interface BookForm {
   isNew: boolean
   isPopular: boolean
   collectionIds?: string[]
+  pageCount?: number | null
+  libraryEligible: boolean
 }
 
 export interface AdminUser {
@@ -429,4 +465,253 @@ export interface SystemHealth {
   paymentsConfigured: boolean
   environment: string
   serverTimeUtc: string
+  authAdminConfigured: boolean
+  storageMode: string
+}
+
+export interface SiteInfo {
+  supportEmail?: string | null
+  supportPhone?: string | null
+  maintenanceMessage?: string | null
+}
+
+export interface PermissionCatalogue {
+  content: string[]
+  operations: string[]
+  shared: string[]
+}
+
+export interface Receipt {
+  paymentId: string
+  reference: string
+  invoiceNumber?: string | null
+  description: string
+  amount: number
+  currency: string
+  status: string
+  provider?: string | null
+  paidAt?: string | null
+  createdAt: string
+  billedTo: string
+  libraryName?: string | null
+}
+
+// ---------------------------------------------------------------- library operations
+export interface LibraryApplication {
+  id: string
+  organisationName: string
+  organisationType?: string | null
+  contactPerson: string
+  email: string
+  phone?: string | null
+  address?: string | null
+  city?: string | null
+  province?: string | null
+  country: string
+  estimatedMembers?: number | null
+  planId?: string | null
+  planName?: string | null
+  message?: string | null
+  status: 'submitted' | 'under_review' | 'approved' | 'rejected' | string
+  reviewedBy?: string | null
+  reviewedAt?: string | null
+  reviewNotes?: string | null
+  libraryId?: string | null
+  createdAt: string
+}
+
+export interface LibraryApplicationForm {
+  organisationName: string
+  organisationType?: string | null
+  contactPerson: string
+  email: string
+  phone?: string | null
+  address?: string | null
+  city?: string | null
+  province?: string | null
+  estimatedMembers?: number | null
+  planId?: string | null
+  message?: string | null
+  website?: string | null
+}
+
+export interface OpsSubscription {
+  id: string
+  libraryId: string
+  libraryName: string
+  planId: string
+  planName: string
+  status: string
+  startDate?: string | null
+  endDate?: string | null
+  daysRemaining?: number | null
+  provider?: string | null
+  price: number
+  currency: string
+  billingInterval: string
+  maxUsers?: number | null
+  activeMembers: number
+  notes?: string | null
+  createdAt: string
+}
+
+export interface OpsDashboard {
+  totalLibraries: number
+  activeLibraries: number
+  inactiveLibraries: number
+  pendingLibraries: number
+  activeSubscriptions: number
+  trialSubscriptions: number
+  expiringSubscriptions30d: number
+  overdueSubscriptions: number
+  outstandingInvoices: number
+  outstandingAmount: number
+  overdueInvoices: number
+  paymentsAwaitingVerification: number
+  pendingApplications: number
+  openTickets: number
+  totalMembers: number
+  activeMembers: number
+  revenue30d: number
+  expiring: OpsSubscription[]
+  recentApplications: LibraryApplication[]
+}
+
+export interface LibraryDetail {
+  library: AdminLibrary
+  country?: string | null
+  organisationType?: string | null
+  contactPerson?: string | null
+  administrators: Member[]
+  pendingInvitations: Invitation[]
+  subscriptions: OpsSubscription[]
+  invoices: Invoice[]
+  payments: Transaction[]
+  tickets: Ticket[]
+  usage: LibraryReport
+}
+
+export interface Invoice {
+  id: string
+  invoiceNumber: string
+  libraryId?: string | null
+  libraryName?: string | null
+  userId?: string | null
+  userEmail?: string | null
+  planId?: string | null
+  planName?: string | null
+  subscriptionId?: string | null
+  paymentId?: string | null
+  description?: string | null
+  amount: number
+  currency: string
+  status: string
+  periodStart?: string | null
+  periodEnd?: string | null
+  dueDate?: string | null
+  paidAt?: string | null
+  notes?: string | null
+  createdAt: string
+  isOverdue: boolean
+}
+
+export interface PaymentQueueItem {
+  payment: Transaction
+  manualReference?: string | null
+  notes?: string | null
+  recordedBy?: string | null
+  recordedById?: string | null
+  invoiceNumber?: string | null
+  invoiceId?: string | null
+  canVerify: boolean
+}
+
+export interface Refund {
+  id: string
+  paymentId: string
+  paymentReference?: string | null
+  purpose?: string | null
+  paymentAmount: number
+  amount: number
+  currency: string
+  reason: string
+  status: 'requested' | 'approved' | 'rejected' | 'processed' | string
+  requestedBy?: string | null
+  decidedBy?: string | null
+  decidedAt?: string | null
+  decisionNotes?: string | null
+  providerReference?: string | null
+  processedAt?: string | null
+  createdAt: string
+  customerEmail?: string | null
+  libraryName?: string | null
+}
+
+export interface StatusCount {
+  status: string
+  count: number
+  amount: number
+}
+
+export interface BillingReport {
+  collected30d: number
+  collectedYear: number
+  outstanding: number
+  overdue: number
+  refunded: number
+  successfulPayments30d: number
+  failedPayments30d: number
+  revenueByMonth: { month: string; bookSales: number; subscriptions: number }[]
+  invoicesByStatus: StatusCount[]
+  paymentsByStatus: StatusCount[]
+}
+
+// ---------------------------------------------------------------- support
+export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'WAITING_FOR_LIBRARY' | 'RESOLVED' | 'CLOSED'
+export type TicketCategory = 'general' | 'library_account' | 'subscription' | 'billing' | 'billing_dispute' | 'book_content' | 'reading' | 'technical'
+
+export interface Ticket {
+  id: string
+  ticketNumber: string
+  subject: string
+  category: string
+  priority: string
+  status: TicketStatus
+  team: string
+  escalated: boolean
+  source: string
+  requesterName: string
+  requesterEmail?: string | null
+  libraryId?: string | null
+  libraryName?: string | null
+  assignedToId?: string | null
+  assignedToName?: string | null
+  messageCount: number
+  createdAt: string
+  updatedAt: string
+  resolvedAt?: string | null
+  closedAt?: string | null
+}
+
+export interface TicketMessage {
+  id: string
+  authorName: string
+  fromAmagoso: boolean
+  body: string
+  isInternal: boolean
+  createdAt: string
+}
+
+export interface TicketDetail {
+  ticket: Ticket
+  description: string
+  resolutionNotes?: string | null
+  messages: TicketMessage[]
+  canManage: boolean
+}
+
+export interface Assignee {
+  id: string
+  name: string
+  role: string
 }

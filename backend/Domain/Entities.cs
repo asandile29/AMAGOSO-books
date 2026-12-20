@@ -1,7 +1,8 @@
 namespace AmagosoDL.Api.Domain;
 
 // Entities mirror the live Supabase tables. Only confirmed columns are mapped (docs/AUDIT.md §1.1)
-// plus the columns/tables added by supabase/migrations/20261220000100_commerce_access.sql.
+// plus the columns/tables added by supabase/migrations/20261220000100_commerce_access.sql and
+// 20261221000200_operations_support_security.sql.
 
 public class AppUser
 {
@@ -31,6 +32,9 @@ public class Library
     public string? Province { get; set; }
     public string? City { get; set; }
     public string? Address { get; set; }
+    public string? Country { get; set; }
+    public string? OrganisationType { get; set; }
+    public string? ContactPerson { get; set; }
     public LibraryStatus Status { get; set; } = LibraryStatus.Pending;
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
@@ -46,6 +50,8 @@ public class LibraryMember
     public Guid UserId { get; set; }
     public MemberRole Role { get; set; } = MemberRole.LibraryUser;
     public UserStatus Status { get; set; } = UserStatus.Active;
+    public string? MemberNumber { get; set; }
+    public DateTime JoinedAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
@@ -78,7 +84,7 @@ public class Book
     public string? AuthorName { get; set; }
     public string? Description { get; set; }
     public string? CoverUrl { get; set; }
-    public string? BookFilePath { get; set; }          // object path in the private book-files bucket
+    public string? BookFilePath { get; set; }          // object path in the private amagoso-books bucket ("" = none; column is NOT NULL)
     public string? Isbn { get; set; }
     public string? Publisher { get; set; }
     public int? PublicationYear { get; set; }
@@ -90,9 +96,15 @@ public class Book
     public bool IsPopular { get; set; }
     public decimal? Price { get; set; }
     public string Currency { get; set; } = "ZAR";
+    public int? PageCount { get; set; }
+    public bool LibraryEligible { get; set; } = true;
+    public string? FileFormat { get; set; }            // pdf | epub
+    public long? FileSizeBytes { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public DateTime? PublishedAt { get; set; }
+
+    public bool HasFile => !string.IsNullOrWhiteSpace(BookFilePath);
 
     public Language? Language { get; set; }
     public Genre? Genre { get; set; }
@@ -146,9 +158,13 @@ public class Subscription
     public Guid? LibraryId { get; set; }
     public Guid PlanId { get; set; }
     public SubscriptionStatus Status { get; set; }
-    public DateTime? StartDate { get; set; }
+    public DateTime? StartDate { get; set; }           // NOT NULL in the database: always set it
     public DateTime? EndDate { get; set; }
+    public DateTime? NextBillingDate { get; set; }
+    public DateTime? CancelledAt { get; set; }
     public string? Provider { get; set; }
+    public string? Notes { get; set; }
+    public Guid? CreatedBy { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
@@ -172,6 +188,13 @@ public class Payment
     public string? Purpose { get; set; }
     public string? Reference { get; set; }             // our merchant reference, unique
     public string? FailureReason { get; set; }
+    public string? PaymentMethod { get; set; }
+    public Guid? InvoiceId { get; set; }
+    public string? ManualReference { get; set; }       // bank/EFT proof reference for manual payments
+    public string? Notes { get; set; }
+    public Guid? RecordedBy { get; set; }
+    public Guid? VerifiedBy { get; set; }              // must differ from RecordedBy (DB check)
+    public DateTime? VerifiedAt { get; set; }
     public DateTime? PaidAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
@@ -245,7 +268,10 @@ public class LibraryInvitation
     public Guid LibraryId { get; set; }
     public string Email { get; set; } = string.Empty;
     public Guid? InvitedBy { get; set; }
+    public string Role { get; set; } = "library_user";  // library_user | library_admin
     public string Status { get; set; } = "pending";
+    public int SendCount { get; set; } = 1;
+    public DateTime LastSentAt { get; set; }
     public DateTime ExpiresAt { get; set; }
     public DateTime? AcceptedAt { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -285,9 +311,120 @@ public class AuditLog
     public Guid? LibraryId { get; set; }
     public string Action { get; set; } = string.Empty;
     public string? ResourceType { get; set; }
-    public string? ResourceId { get; set; }
+    public Guid? ResourceId { get; set; }              // uuid column
     public string? Description { get; set; }
     public string? IpAddress { get; set; }
     public string? UserAgent { get; set; }
     public DateTime CreatedAt { get; set; }
+}
+
+public class Invoice
+{
+    public Guid Id { get; set; }
+    public Guid? UserId { get; set; }
+    public Guid? LibraryId { get; set; }
+    public Guid? SubscriptionId { get; set; }
+    public Guid? PaymentId { get; set; }
+    public Guid? PlanId { get; set; }
+    public string InvoiceNumber { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "ZAR";
+    public InvoiceStatus Status { get; set; } = InvoiceStatus.Pending;
+    public string? Description { get; set; }
+    public DateTime? PeriodStart { get; set; }
+    public DateTime? PeriodEnd { get; set; }
+    public DateTime? DueDate { get; set; }
+    public DateTime? PaidAt { get; set; }
+    public Guid? IssuedBy { get; set; }
+    public string? Notes { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+
+    public Library? Library { get; set; }
+    public AppUser? User { get; set; }
+}
+
+public class Refund
+{
+    public Guid Id { get; set; }
+    public Guid PaymentId { get; set; }
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "ZAR";
+    public string Reason { get; set; } = string.Empty;
+    public string Status { get; set; } = RefundStatuses.Requested;
+    public Guid? RequestedBy { get; set; }
+    public Guid? DecidedBy { get; set; }               // must differ from RequestedBy (DB check)
+    public DateTime? DecidedAt { get; set; }
+    public string? DecisionNotes { get; set; }
+    public string? ProviderReference { get; set; }
+    public DateTime? ProcessedAt { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+
+    public Payment Payment { get; set; } = null!;
+}
+
+public class LibraryApplication
+{
+    public Guid Id { get; set; }
+    public string OrganisationName { get; set; } = string.Empty;
+    public string? OrganisationType { get; set; }
+    public string ContactPerson { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string? Phone { get; set; }
+    public string? Address { get; set; }
+    public string? City { get; set; }
+    public string? Province { get; set; }
+    public string Country { get; set; } = "South Africa";
+    public int? EstimatedMembers { get; set; }
+    public Guid? PlanId { get; set; }
+    public string? Message { get; set; }
+    public string Status { get; set; } = ApplicationStatuses.Submitted;
+    public Guid? SubmittedBy { get; set; }
+    public Guid? ReviewedBy { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    public string? ReviewNotes { get; set; }
+    public Guid? LibraryId { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+public class SupportTicket
+{
+    public Guid Id { get; set; }
+    public string TicketNumber { get; set; } = string.Empty;
+    public Guid? UserId { get; set; }
+    public Guid? LibraryId { get; set; }
+    public string Subject { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string? Category { get; set; }
+    public SupportPriority Priority { get; set; } = SupportPriority.Medium;
+    public SupportStatus Status { get; set; } = SupportStatus.Open;
+    public Guid? AssignedTo { get; set; }
+    public string? ContactName { get; set; }
+    public string? ContactEmail { get; set; }
+    public string Source { get; set; } = "portal";
+    public string Team { get; set; } = SupportTeams.General;
+    public bool Escalated { get; set; }
+    public string? ResolutionNotes { get; set; }
+    public DateTime? ResolvedAt { get; set; }
+    public DateTime? ClosedAt { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+
+    public AppUser? User { get; set; }
+    public Library? Library { get; set; }
+    public List<SupportMessage> Messages { get; set; } = new();
+}
+
+public class SupportMessage
+{
+    public Guid Id { get; set; }
+    public Guid TicketId { get; set; }
+    public Guid? AuthorId { get; set; }
+    public string Body { get; set; } = string.Empty;
+    public bool IsInternal { get; set; }
+    public DateTime CreatedAt { get; set; }
+
+    public SupportTicket Ticket { get; set; } = null!;
 }

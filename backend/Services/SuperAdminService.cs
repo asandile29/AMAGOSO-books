@@ -18,18 +18,23 @@ public interface ISuperAdminService
     Task<SettingDto> UpsertSettingAsync(Guid actorId, string key, string jsonValue, CancellationToken ct = default);
 }
 
-public class SuperAdminService(AppDbContext db, ISupabaseAuthAdmin authAdmin, IAdminPlatformService platform, IAuditService audit) : ISuperAdminService
+public class SuperAdminService(AppDbContext db, ISupabaseAuthAdmin authAdmin, Microsoft.Extensions.Options.IOptions<SupabaseOptions> supabase,
+    IAdminPlatformService platform, IAuditService audit, INotificationService notifications) : ISuperAdminService
 {
     private static readonly HashSet<string> AllowedSettingKeys =
-        ["support_email", "support_phone", "reader_signed_url_seconds", "maintenance_message", "featured_collection_id", "library_trial_days"];
+        ["support_email", "support_phone", "maintenance_message", "library_trial_days"];
 
     public async Task<AdminUserDto> CreateStaffAsync(Guid actorId, CreateStaffRequest r, CancellationToken ct = default)
     {
-        if (!RoleNames.TryParseApi(r.Role, out var role) || !role.IsStaff()) throw new ValidationException("Staff role must be AMAGOSO_STAFF or SUPER_ADMIN.");
-        ValidatePermissions(r.Permissions);
+        if (!RoleNames.TryParseApi(r.Role, out var role) || !role.IsEmployee())
+            throw new ValidationException("Role must be AMAGOSO_STAFF, LIBRARY_OPERATIONS_ADMIN or SUPER_ADMIN.");
+        var permissions = r.Permissions ?? Permissions.DefaultsFor(role);
+        ValidatePermissions(role, permissions);
         var email = r.Email.Trim().ToLowerInvariant();
 
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email, ct);
+        if (user is null && !supabase.Value.AuthAdminConfigured)
+            throw new ValidationException("This person has no Amagoso account yet. Ask them to register first (or configure Supabase:SecretKey so the platform can send the invitation e-mail), then promote them here.");
         if (user is null)
         {
             var authId = await authAdmin.InviteUserAsync(email, new Dictionary<string, string?> { ["first_name"] = r.FirstName, ["last_name"] = r.LastName }, ct);
@@ -40,15 +45,18 @@ public class SuperAdminService(AppDbContext db, ISupabaseAuthAdmin authAdmin, IA
                 db.Users.Add(user);
             }
         }
-        user.FirstName = r.FirstName.Trim();
-        user.LastName = r.LastName?.Trim();
+        if (user.Id == actorId) throw new ValidationException("You cannot change your own role.");
+        if (user.Role == UserRole.SuperAdmin && role != UserRole.SuperAdmin) await EnsureAnotherSuperAdminAsync(user.Id, ct);
+        if (string.IsNullOrWhiteSpace(user.FirstName)) user.FirstName = r.FirstName.Trim();
+        if (string.IsNullOrWhiteSpace(user.LastName)) user.LastName = r.LastName?.Trim();
         user.Role = role;
         user.Status = UserStatus.Active;
-        // Staff are not library members.
-        db.LibraryMembers.RemoveRange(await db.LibraryMembers.Where(m => m.UserId == user.Id).ToListAsync(ct));
-        await ReplacePermissionsAsync(actorId, user.Id, role == UserRole.SuperAdmin ? [] : r.Permissions ?? [], ct);
+        // Employees are not library members. Memberships end; the account and its history stay.
+        foreach (var m in await db.LibraryMembers.Where(m => m.UserId == user.Id).ToListAsync(ct)) m.Status = UserStatus.Inactive;
+        await ReplacePermissionsAsync(actorId, user.Id, role == UserRole.SuperAdmin ? [] : permissions, ct);
         await db.SaveChangesAsync(ct);
-        await audit.LogAsync("staff.created", "user", user.Id.ToString(), $"{email} as {role.ToApi()}", ct: ct);
+        await audit.LogAsync("staff.created", "user", user.Id.ToString(), $"{email} as {role.ToApi()} [{string.Join(",", permissions)}]", ct: ct);
+        await notifications.NotifyAsync(user.Id, "Your Amagoso role has changed", $"You are now {role.ToApi().Replace('_', ' ').ToLowerInvariant()}.", "/dashboard", ct);
         return await platform.GetUserAsync(user.Id, ct);
     }
 
@@ -58,25 +66,27 @@ public class SuperAdminService(AppDbContext db, ISupabaseAuthAdmin authAdmin, IA
         if (userId == actorId) throw new ValidationException("You cannot change your own role.");
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct) ?? throw new NotFoundException("User not found.");
 
-        if (user.Role == UserRole.SuperAdmin && role != UserRole.SuperAdmin
-            && await db.Users.CountAsync(u => u.Role == UserRole.SuperAdmin && u.Status == UserStatus.Active, ct) <= 1)
-            throw new ValidationException("At least one active super administrator must remain.");
+        if (user.Role == UserRole.SuperAdmin && role != UserRole.SuperAdmin) await EnsureAnotherSuperAdminAsync(user.Id, ct);
         if (role == UserRole.LibraryAdmin && !await db.LibraryMembers.AnyAsync(m => m.UserId == userId && m.Role == MemberRole.LibraryAdmin, ct))
             throw new ValidationException("Assign library administrators from the library's page so they are linked to a library.");
 
         var previous = user.Role;
         user.Role = role;
-        if (!role.IsStaff()) db.StaffPermissions.RemoveRange(await db.StaffPermissions.Where(p => p.UserId == userId).ToListAsync(ct));
-        if (role.IsStaff()) db.LibraryMembers.RemoveRange(await db.LibraryMembers.Where(m => m.UserId == userId).ToListAsync(ct));
+        // Permissions never carry across roles; a new employee role starts from its default set.
+        db.StaffPermissions.RemoveRange(await db.StaffPermissions.Where(p => p.UserId == userId).ToListAsync(ct));
+        if (role is UserRole.AmagosoStaff or UserRole.LibraryOperationsAdmin)
+            foreach (var p in Permissions.DefaultsFor(role)) db.StaffPermissions.Add(new StaffPermission { UserId = userId, Permission = p, GrantedBy = actorId });
+        if (role.IsEmployee()) foreach (var m in await db.LibraryMembers.Where(m => m.UserId == userId).ToListAsync(ct)) m.Status = UserStatus.Inactive;
         await db.SaveChangesAsync(ct);
         await audit.LogAsync("user.role_changed", "user", userId.ToString(), $"{previous.ToApi()} -> {role.ToApi()}", ct: ct);
     }
 
     public async Task SetPermissionsAsync(Guid actorId, Guid userId, IReadOnlyList<string> permissions, CancellationToken ct = default)
     {
-        ValidatePermissions(permissions);
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct) ?? throw new NotFoundException("User not found.");
-        if (user.Role != UserRole.AmagosoStaff) throw new ValidationException("Permissions apply to Amagoso staff only (super administrators have all permissions).");
+        if (user.Role is not (UserRole.AmagosoStaff or UserRole.LibraryOperationsAdmin))
+            throw new ValidationException("Permissions apply to Amagoso staff and library operations administrators (super administrators have all permissions).");
+        ValidatePermissions(user.Role, permissions);
         await ReplacePermissionsAsync(actorId, userId, permissions, ct);
         await db.SaveChangesAsync(ct);
         await audit.LogAsync("staff.permissions_changed", "user", userId.ToString(), string.Join(",", permissions), ct: ct);
@@ -91,10 +101,19 @@ public class SuperAdminService(AppDbContext db, ISupabaseAuthAdmin authAdmin, IA
             db.StaffPermissions.Add(new StaffPermission { UserId = userId, Permission = p, GrantedBy = actorId });
     }
 
-    private static void ValidatePermissions(IReadOnlyList<string>? permissions)
+    private static void ValidatePermissions(UserRole role, IReadOnlyList<string> permissions)
     {
-        var bad = (permissions ?? []).Where(p => !Permissions.All.Contains(p)).ToList();
-        if (bad.Count > 0) throw new ValidationException($"Unknown permission(s): {string.Join(", ", bad)}");
+        var unknown = permissions.Where(p => !Permissions.All.Contains(p)).ToList();
+        if (unknown.Count > 0) throw new ValidationException($"Unknown permission(s): {string.Join(", ", unknown)}");
+        var grantable = Permissions.GrantableTo(role);
+        var notForRole = permissions.Where(p => !grantable.Contains(p)).ToList();
+        if (notForRole.Count > 0) throw new ValidationException($"{role.ToApi()} cannot hold: {string.Join(", ", notForRole)}");
+    }
+
+    private async Task EnsureAnotherSuperAdminAsync(Guid leavingUserId, CancellationToken ct)
+    {
+        if (!await db.Users.AnyAsync(u => u.Role == UserRole.SuperAdmin && u.Status == UserStatus.Active && u.Id != leavingUserId, ct))
+            throw new ValidationException("At least one active super administrator must remain.");
     }
 
     public async Task<IReadOnlyList<PlanDto>> PlansAsync(CancellationToken ct = default) =>

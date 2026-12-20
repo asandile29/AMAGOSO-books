@@ -54,7 +54,7 @@ public class BookAccessService(AppDbContext db, TimeProvider clock) : IBookAcces
 
         var book = await db.Books.AsNoTracking()
             .Where(b => b.Id == bookId)
-            .Select(b => new { b.Status })
+            .Select(b => new { b.Status, b.LibraryEligible })
             .FirstOrDefaultAsync(ct);
         if (book is null) return BookAccessDecision.Deny(DenialReason.BookNotFound);
 
@@ -65,7 +65,8 @@ public class BookAccessService(AppDbContext db, TimeProvider clock) : IBookAcces
 
         if (await HasActiveEntitlementAsync(userId, bookId, ct)) return BookAccessDecision.Allow(AccessReason.Purchase);
 
-        var libraryId = await ActiveLibraryAccessAsync(userId, ct);
+        // Library subscriptions cover only titles marked library-eligible.
+        var libraryId = book.LibraryEligible ? await ActiveLibraryAccessAsync(userId, ct) : null;
         return libraryId is { } id
             ? BookAccessDecision.Allow(AccessReason.LibraryMembership, id)
             : BookAccessDecision.Deny(DenialReason.NoEntitlement);
@@ -81,17 +82,17 @@ public class BookAccessService(AppDbContext db, TimeProvider clock) : IBookAcces
         if (user.Role.IsStaff()) return (await books.Select(b => b.Id).ToListAsync(ct)).ToHashSet();
 
         var published = books.Where(b => b.Status == BookStatus.Published);
-        if (await ActiveLibraryAccessAsync(userId, ct) is not null)
-            return (await published.Select(b => b.Id).ToListAsync(ct)).ToHashSet();
-
         var now = clock.GetUtcNow().UtcDateTime;
+        var viaLibrary = await ActiveLibraryAccessAsync(userId, ct) is not null
+            ? await published.Where(b => b.LibraryEligible).Select(b => b.Id).ToListAsync(ct)
+            : [];
         var owned = await db.BookEntitlements.AsNoTracking()
             .Where(e => e.UserId == userId && bookIds.Contains(e.BookId) && e.Status == EntitlementStatuses.Active
                         && e.RevokedAt == null && (e.ExpiresAt == null || e.ExpiresAt > now))
             .Select(e => e.BookId)
             .ToListAsync(ct);
         var publishedIds = await published.Select(b => b.Id).ToListAsync(ct);
-        return owned.Intersect(publishedIds).ToHashSet();
+        return owned.Intersect(publishedIds).Concat(viaLibrary).ToHashSet();
     }
 
     public async Task<Guid?> ActiveLibraryAccessAsync(Guid userId, CancellationToken ct = default)
@@ -102,7 +103,7 @@ public class BookAccessService(AppDbContext db, TimeProvider clock) : IBookAcces
             .Where(m => m.UserId == userId
                         && m.Status == UserStatus.Active
                         && m.Library.Status == LibraryStatus.Active
-                        && m.Library.Subscriptions.Any(s => s.Status == SubscriptionStatus.Active
+                        && m.Library.Subscriptions.Any(s => (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trial)
                                                             && (s.StartDate == null || s.StartDate <= today)
                                                             && (s.EndDate == null || s.EndDate >= today)))
             .OrderBy(m => m.CreatedAt)

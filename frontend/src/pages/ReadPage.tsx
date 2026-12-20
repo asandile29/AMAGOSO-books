@@ -8,6 +8,7 @@ import { meApi, readerApi, toApiError, type ApiError } from '@/lib/api'
 import type { Bookmark, ReadSession } from '@/lib/types'
 import { toast } from '@/store/toast'
 import { Button, ErrorState, Field, Modal, Spinner, Textarea } from '@/components/ui'
+import EpubReader from './EpubReader'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -46,6 +47,7 @@ export default function ReadPage() {
       .then(async (s) => {
         if (cancelled) return
         setSession(s)
+        if (s.format === 'epub') return // rendered by EpubReader
         // Fetch the whole file once: the signed URL expires quickly, so no lazy range requests.
         const task = pdfjs.getDocument({ url: s.url, disableRange: true, disableStream: true, withCredentials: false })
         loaded = await task.promise
@@ -142,7 +144,7 @@ export default function ReadPage() {
   if (error) {
     const status = (error as ApiError).status
     return (
-      <div className="min-h-screen bg-[#faf7f2] grid place-items-center px-4">
+      <div className="min-h-screen bg-parchment grid place-items-center px-4">
         <div className="max-w-md w-full">
           <ErrorState error={status === 402 ? 'You need to buy this book or join a subscribed library to read it.' : status === 404 ? 'This book is not available.' : error} />
           <div className="mt-6 flex justify-center gap-3">
@@ -154,10 +156,12 @@ export default function ReadPage() {
     )
   }
 
+  if (session?.format === 'epub') return <EpubReader bookId={bookId} session={session} startPage={Number(params.get('page')) || undefined} />
+
   const marked = bookmarks.some((b) => b.pageNumber === page)
 
   return (
-    <div className="min-h-screen bg-[#ece6dc] flex flex-col" onContextMenu={(e) => e.preventDefault()}>
+    <div className="min-h-screen bg-cream-deep flex flex-col" onContextMenu={(e) => e.preventDefault()}>
       <header className="sticky top-0 z-30 bg-brown-dark text-white">
         <div className="flex items-center gap-3 px-3 sm:px-5 h-14">
           <button onClick={() => navigate(-1)} className="p-2 rounded-lg hover:bg-white/10" aria-label="Back"><ArrowLeft size={18} /></button>
@@ -165,7 +169,7 @@ export default function ReadPage() {
           <button onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))} className="p-2 rounded-lg hover:bg-white/10" aria-label="Zoom out"><Minus size={16} /></button>
           <span className="text-xs w-10 text-center">{Math.round(zoom * 100)}%</span>
           <button onClick={() => setZoom((z) => Math.min(2.4, +(z + 0.2).toFixed(1)))} className="p-2 rounded-lg hover:bg-white/10" aria-label="Zoom in"><Plus size={16} /></button>
-          <button onClick={() => (marked ? setPanel(true) : setNoteOpen(true))} disabled={!doc} className={`p-2 rounded-lg hover:bg-white/10 ${marked ? 'text-gold-300' : ''}`} aria-label={marked ? 'Page bookmarked' : 'Bookmark this page'}><BookmarkIcon size={18} fill={marked ? 'currentColor' : 'none'} /></button>
+          <button onClick={() => (marked ? setPanel(true) : setNoteOpen(true))} disabled={!doc} className={`p-2 rounded-lg hover:bg-white/10 ${marked ? 'text-copper-300' : ''}`} aria-label={marked ? 'Page bookmarked' : 'Bookmark this page'}><BookmarkIcon size={18} fill={marked ? 'currentColor' : 'none'} /></button>
           <button onClick={() => setPanel(true)} className="p-2 rounded-lg hover:bg-white/10" aria-label="Show bookmarks"><BookMarked size={18} /></button>
         </div>
       </header>
@@ -187,7 +191,7 @@ export default function ReadPage() {
             </form>
             <Button variant="secondary" size="sm" onClick={() => go(page + 1)} disabled={page >= doc.numPages} aria-label="Next page"><ChevronRight size={16} /></Button>
           </div>
-          <div className="h-1 bg-brown-ivory"><div className="h-full bg-gold-500 transition-all" style={{ width: `${(page / doc.numPages) * 100}%` }} /></div>
+          <div className="h-1 bg-cream"><div className="h-full bg-copper-500 transition-all" style={{ width: `${(page / doc.numPages) * 100}%` }} /></div>
         </footer>
       )}
 

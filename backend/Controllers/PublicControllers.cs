@@ -37,6 +37,9 @@ public class CatalogueController(ICatalogueService catalogue, IAppUserContext cu
 
     [HttpGet("plans")]
     public async Task<ApiResponse<IReadOnlyList<PlanDto>>> Plans(CancellationToken ct) => ApiResponse<IReadOnlyList<PlanDto>>.Ok(await catalogue.PlansAsync(ct));
+
+    [HttpGet("site-info")]
+    public async Task<ApiResponse<SiteInfoDto>> SiteInfo(CancellationToken ct) => ApiResponse<SiteInfoDto>.Ok(await catalogue.SiteInfoAsync(ct));
 }
 
 [ApiController]
@@ -65,8 +68,10 @@ public class HealthController(Data.AppDbContext db, Microsoft.Extensions.Options
         var dbOk = await CanConnect(ct);
         var p = payments.Value;
         var paymentsConfigured = p.Provider.Equals("Dev", StringComparison.OrdinalIgnoreCase) || p.PayFast.IsConfigured;
-        return ApiResponse<SystemHealthDto>.Ok(new SystemHealthDto(dbOk && supabase.Value.HasSecretKey && paymentsConfigured ? "Healthy" : "Degraded",
-            dbOk, supabase.Value.HasSecretKey, p.Provider, paymentsConfigured, env.EnvironmentName, DateTime.UtcNow));
+        var s = supabase.Value;
+        return ApiResponse<SystemHealthDto>.Ok(new SystemHealthDto(dbOk && s.StorageConfigured && paymentsConfigured ? "Healthy" : "Degraded",
+            dbOk, s.StorageConfigured, p.Provider, paymentsConfigured, env.EnvironmentName, DateTime.UtcNow,
+            s.AuthAdminConfigured, s.HasSecretKey ? "service-key" : s.HasPublishableKey ? "caller-token" : "not-configured"));
     }
 
     private async Task<bool> CanConnect(CancellationToken ct)

@@ -13,7 +13,7 @@ do $$ begin
   end if;
 end $$;
 comment on column public.books.price is 'Individual access price. NULL = not available for individual purchase.';
-comment on column public.books.book_file_path is 'Object path inside the private book-files storage bucket.';
+comment on column public.books.book_file_path is 'Object path inside the private amagoso-books storage bucket ('' = no file uploaded yet).';
 
 -- ------------------------------------------------------------------ payments: purpose + idempotency
 alter table public.payments add column if not exists purpose text;
@@ -82,8 +82,13 @@ create index if not exists notifications_user_id_idx on public.notifications (us
 create table if not exists public.staff_permissions (
   user_id uuid not null references public.users(id) on delete cascade,
   permission text not null check (permission in (
-    'books.manage', 'books.publish', 'catalogue.manage', 'libraries.manage',
-    'users.manage', 'transactions.view', 'reports.view'
+    -- company staff (content)
+    'books.manage', 'books.publish', 'books.pricing', 'catalogue.manage', 'support.content',
+    -- library operations
+    'libraries.manage', 'subscriptions.manage', 'billing.manage', 'payments.verify',
+    'refunds.request', 'support.manage',
+    -- shared
+    'users.manage', 'transactions.view', 'reports.view', 'audit.view'
   )),
   granted_by uuid references public.users(id) on delete set null,
   created_at timestamptz not null default now(),
@@ -134,14 +139,13 @@ create policy amagoso_staff_permissions_read_own on public.staff_permissions
 -- library_invitations and platform_settings: no direct client access (API only).
 
 -- ------------------------------------------------------------------ storage buckets
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('book-files', 'book-files', false, 104857600, array['application/pdf'])
-on conflict (id) do update set public = false;
+-- Book files reuse the EXISTING private bucket "amagoso-books" (already holds content and has
+-- staff policies); no duplicate bucket is created. Covers get a public bucket because they are
+-- marketing images shown to anonymous visitors.
+update storage.buckets set public = false where id = 'amagoso-books';
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('book-covers', 'book-covers', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do nothing;
--- book-files has no storage.objects policies on purpose: only the API (secret key) can read
--- or write it, and readers receive short-lived signed URLs after the access check.
 
 commit;

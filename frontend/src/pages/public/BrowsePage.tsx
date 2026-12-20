@@ -13,7 +13,7 @@ export default function BrowsePage() {
   const genreId = params.get('genre') ?? ''
   const collectionId = params.get('collection') ?? ''
   const featured = params.get('featured') === '1'
-  const sort = (params.get('sort') ?? '') as '' | 'title' | 'year' | 'price'
+  const sort = (params.get('sort') ?? '') as '' | 'title' | 'year' | 'price' | 'popular'
   const page = Number(params.get('page') ?? '1') || 1
   const [draft, setDraft] = useState(q)
   useEffect(() => setDraft(q), [q])
@@ -38,11 +38,18 @@ export default function BrowsePage() {
   const hasFilters = Boolean(q || languageId || genreId || collectionId || featured)
 
   return (
+    <div>
+    <section className="relative overflow-hidden bg-charcoal">
+      <img src="/images/bookshelf.jpg" alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover opacity-30" />
+      <div className="absolute inset-0 bg-gradient-to-r from-charcoal via-charcoal/90 to-charcoal/60 pointer-events-none" aria-hidden />
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-14">
+        <p className="eyebrow !text-gold">The collection</p>
+        <h1 className="mt-2 font-display font-bold text-4xl md:text-5xl text-white">Browse the Collection</h1>
+        <p className="mt-3 font-serif text-lg text-white/70">African literature across South Africa's languages.</p>
+      </div>
+    </section>
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <h1 className="font-display text-3xl text-brown-dark">Browse the catalogue</h1>
-      <p className="text-charcoal-500 mt-1 mb-6">African literature across South Africa's languages.</p>
-
-      <div className="rounded-2xl border border-brown-border/60 bg-brown-warm p-4 mb-8 grid gap-3 md:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr]">
+      <div className="rounded-xl border border-charcoal-100 bg-white shadow-soft p-4 mb-8 grid gap-3 md:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr]">
         <form role="search" onSubmit={(e) => { e.preventDefault(); update({ q: draft.trim() || null }) }} className="flex rounded-lg border border-brown-border bg-white overflow-hidden">
           <label htmlFor="browse-search" className="sr-only">Search</label>
           <input id="browse-search" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Title, author, ISBN…" className="flex-1 px-3 py-2.5 text-sm focus:outline-none" />
@@ -61,6 +68,7 @@ export default function BrowsePage() {
           <option value="title">Title A–Z</option>
           <option value="year">Publication year</option>
           <option value="price">Price</option>
+          <option value="popular">Most read</option>
         </Select>
       </div>
 
@@ -81,6 +89,7 @@ export default function BrowsePage() {
           </>
         )}
       </AsyncView>
+    </div>
     </div>
   )
 }

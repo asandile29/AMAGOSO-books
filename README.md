@@ -8,7 +8,7 @@ A digital library for African literature in South Africa's languages. Readers bu
 |---|---|
 | Web app | React 18, Vite, TypeScript, Tailwind CSS, Zustand, React Router, Axios, Framer Motion, pdf.js |
 | API | ASP.NET Core 8, EF Core 8 (Npgsql) |
-| Data, auth, files | Supabase: Postgres, Auth, Storage (private `book-files`, public `book-covers`) |
+| Data, auth, files | Supabase: Postgres, Auth, Storage (private `amagoso-books`, public `book-covers`) |
 | Payments | PayFast, behind a gateway abstraction, with server-side ITN verification |
 
 ## How it fits together

@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase, supabaseConfigured } from '@/lib/supabase'
 import { meApi, toApiError } from '@/lib/api'
 import type { Me } from '@/lib/types'
+import { needsMfa } from '@/lib/roles'
 
 type Status = 'initialising' | 'signedOut' | 'signedIn'
 
@@ -14,6 +15,8 @@ interface AuthState {
   profileError: string | null
   /** True after the user opened a password-recovery link. */
   recovering: boolean
+  /** Signed in with a password but still owes the authenticator-app code (non-reader roles). */
+  mfaPending: boolean
   init: () => () => void
   refreshMe: () => Promise<Me | null>
   signIn: (email: string, password: string) => Promise<void>
@@ -41,6 +44,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
   me: null,
   profileError: null,
   recovering: false,
+  mfaPending: false,
 
   init: () => {
     if (!supabaseConfigured) {
@@ -49,7 +53,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
     }
     const apply = async (session: Session | null) => {
       if (!session) {
-        set({ status: 'signedOut', session: null, me: null, profileError: null })
+        set({ status: 'signedOut', session: null, me: null, profileError: null, mfaPending: false })
         return
       }
       set({ session })
@@ -60,6 +64,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
       if (event === 'PASSWORD_RECOVERY') set({ recovering: true })
       // Token refreshes do not change the profile; avoid refetching on every refresh.
       if (event === 'TOKEN_REFRESHED') { set({ session }); return }
+      // MFA_CHALLENGE_VERIFIED carries the upgraded (aal2) session; apply() re-checks the level.
       if (event === 'INITIAL_SESSION') return
       void apply(session)
     })
@@ -69,7 +74,12 @@ export const useAuth = create<AuthState>()((set, get) => ({
   refreshMe: async () => {
     try {
       const me = await meApi.get()
-      set({ me, status: 'signedIn', profileError: null })
+      let mfaPending = false
+      if (needsMfa(me)) {
+        const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+        mfaPending = data?.currentLevel !== 'aal2'
+      }
+      set({ me, status: 'signedIn', profileError: null, mfaPending })
       return me
     } catch (e) {
       const err = toApiError(e)
@@ -110,7 +120,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
 
   signOut: async () => {
     await supabase.auth.signOut()
-    set({ status: 'signedOut', session: null, me: null, profileError: null, recovering: false })
+    set({ status: 'signedOut', session: null, me: null, profileError: null, recovering: false, mfaPending: false })
   },
 
   requestPasswordReset: async (email) => {

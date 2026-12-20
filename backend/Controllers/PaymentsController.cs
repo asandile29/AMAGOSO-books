@@ -23,6 +23,7 @@ public class PaymentsController(
     /// <summary>Starts an individual book purchase. Access is granted only after the gateway confirms payment server-side.</summary>
     [HttpPost("book")]
     [Authorize]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimits.Payments)]
     public async Task<ApiResponse<CheckoutSession>> StartBook(StartBookPurchaseRequest request, CancellationToken ct)
         => ApiResponse<CheckoutSession>.Ok(await payments.StartBookPurchaseAsync(current.UserId, request.BookId, ct));
 
@@ -33,6 +34,16 @@ public class PaymentsController(
     {
         var libraryId = await current.GetAdministeredLibraryIdAsync(ct) ?? throw new ForbiddenException();
         return ApiResponse<CheckoutSession>.Ok(await payments.StartLibrarySubscriptionAsync(current.UserId, libraryId, request.PlanId, ct));
+    }
+
+    /// <summary>Pays one of the caller's library's outstanding invoices online.</summary>
+    [HttpPost("invoice")]
+    [Authorize(Policy = Policies.LibraryAdmin)]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimits.Payments)]
+    public async Task<ApiResponse<CheckoutSession>> PayInvoice(PayInvoiceRequest request, CancellationToken ct)
+    {
+        var libraryId = await current.GetAdministeredLibraryIdAsync(ct) ?? throw new ForbiddenException();
+        return ApiResponse<CheckoutSession>.Ok(await payments.StartInvoicePaymentAsync(current.UserId, libraryId, request.InvoiceId, ct));
     }
 
     /// <summary>Lets the return page poll the outcome. Only the payer can see their payment.</summary>

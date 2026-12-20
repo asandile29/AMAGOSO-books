@@ -31,8 +31,9 @@ public class AuditService(IDbContextFactory<AppDbContext> factory, IHttpContextA
                 LibraryId = libraryId,
                 Action = action,
                 ResourceType = resourceType,
-                ResourceId = resourceId,
-                Description = description is { Length: > 1000 } ? description[..1000] : description,
+                // resource_id is a uuid column; non-uuid identifiers (e.g. setting keys) go in the description.
+                ResourceId = Guid.TryParse(resourceId, out var rid) ? rid : null,
+                Description = Truncate(Guid.TryParse(resourceId, out _) || string.IsNullOrEmpty(resourceId) ? description : $"[{resourceId}] {description}", 1000),
                 UserAgent = ua is { Length: > 300 } ? ua[..300] : ua,
             });
             await db.SaveChangesAsync(ct);
@@ -43,6 +44,8 @@ public class AuditService(IDbContextFactory<AppDbContext> factory, IHttpContextA
             logger.LogError(ex, "Failed to write audit log {Action} {ResourceType}/{ResourceId}", action, resourceType, resourceId);
         }
     }
+
+    private static string? Truncate(string? s, int max) => s is { Length: > 0 } && s.Length > max ? s[..max] : s;
 }
 
 public interface INotificationService

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { BookOpen, FileUp, ImageUp, Plus, Search } from 'lucide-react'
+import { BookOpen, FileUp, ImageUp, Plus, Search, Star } from 'lucide-react'
 import { adminApi, toApiError } from '@/lib/api'
 import { useAsync } from '@/lib/useAsync'
 import { date, money } from '@/lib/format'
@@ -22,10 +22,14 @@ export function AdminBooksPage() {
   const [page, setPage] = useState(1)
   const books = useAsync(() => adminApi.books({ search: query, status, page, pageSize: 25 }), [query, status, page])
   const canManage = can(me, 'books.manage')
+  const canFeature = can(me, 'catalogue.manage')
+  const toggleFeatured = async (b: AdminBook) => {
+    try { const u = await adminApi.setFeatured(b.id, !b.isFeatured); books.setData((d) => d && { ...d, items: d.items.map((x) => (x.id === u.id ? u : x)) }); toast.success(u.isFeatured ? 'Featured on the home page.' : 'Removed from featured.') } catch (e) { toast.error(toApiError(e).message) }
+  }
 
   return (
     <div>
-      <PageHeader title="Books" subtitle="Create, upload, publish and archive titles."
+      <PageHeader eyebrow="Catalogue" title="Books" subtitle="Create drafts, upload covers and PDF or EPUB files, then publish when complete."
         actions={canManage ? <Link to="/dashboard/admin/books/new" className="btn-primary text-sm inline-flex items-center gap-2"><Plus size={16} /> New book</Link> : undefined} />
       <div className="flex flex-col sm:flex-row gap-3 mb-5">
         <form onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(search.trim()) }} className="flex flex-1 rounded-lg border border-brown-border bg-white overflow-hidden" role="search">
@@ -34,23 +38,23 @@ export function AdminBooksPage() {
           <button className="px-3 text-brown-dark" aria-label="Search"><Search size={17} /></button>
         </form>
         <Select aria-label="Status" className="sm:w-48" value={status} onChange={(e) => { setPage(1); setStatus(e.target.value) }}>
-          <option value="">All statuses</option><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option>
+          <option value="">All statuses</option><option value="draft">Draft</option><option value="published">Published</option><option value="unpublished">Unpublished</option><option value="archived">Archived</option>
         </Select>
       </div>
       <AsyncView state={books} isEmpty={(d) => d.items.length === 0}
         empty={<EmptyState title={query || status ? 'No books match' : 'No books yet'} icon={<BookOpen size={32} />} action={canManage && !query && !status ? <Link to="/dashboard/admin/books/new" className="btn-primary text-sm">Add the first book</Link> : undefined} />}>
         {(d) => (
           <>
-            <Table head={['', 'Title', 'Language', 'Price', 'File', 'Status', 'Updated', '']}>
+            <Table head={['', 'Title', 'Language', 'Access', 'File', 'Status', 'Featured', '']}>
               {d.items.map((b) => (
                 <tr key={b.id}>
                   <Td><div className="w-10 overflow-hidden rounded border border-brown-border/60"><BookCover title={b.title} coverUrl={b.coverUrl} /></div></Td>
                   <Td><p className="font-medium text-brown-dark">{b.title}</p><p className="text-xs text-charcoal-500">{b.authorName ?? '—'}</p></Td>
                   <Td>{b.language ?? '—'}</Td>
-                  <Td>{b.price ? money(b.price, b.currency) : <span className="text-charcoal-400">Library only</span>}</Td>
-                  <Td>{b.hasFile ? <Badge value="active" label="Uploaded" /> : <Badge value="pending" label="Missing" />}</Td>
-                  <Td><Badge value={b.status} /></Td>
-                  <Td>{date(b.updatedAt)}</Td>
+                  <Td className="text-xs">{b.price ? money(b.price, b.currency) : <span className="text-charcoal-400">Not for sale</span>}<span className="block text-charcoal-400">{b.libraryEligible ? 'In library subscriptions' : 'Not in libraries'}</span></Td>
+                  <Td>{b.hasFile ? <Badge value="active" label={(b.fileFormat ?? 'file').toUpperCase()} /> : <Badge value="pending" label="Missing" />}</Td>
+                  <Td><Badge value={b.status} />{b.status !== 'published' && b.publishBlockers.length > 0 && <span className="block text-[11px] text-charcoal-400 mt-0.5">needs {b.publishBlockers.length}</span>}</Td>
+                  <Td>{canFeature ? <button onClick={() => toggleFeatured(b)} aria-label={b.isFeatured ? 'Unfeature' : 'Feature'} className={b.isFeatured ? 'text-copper-500' : 'text-charcoal-200 hover:text-copper-400'}><Star size={17} fill={b.isFeatured ? 'currentColor' : 'none'} /></button> : b.isFeatured ? <Star size={15} className="text-copper-500" fill="currentColor" /> : null}</Td>
                   <Td className="text-right"><Link to={`/dashboard/admin/books/${b.id}`} className="text-brown-rich text-sm">Open</Link></Td>
                 </tr>
               ))}
@@ -63,13 +67,13 @@ export function AdminBooksPage() {
   )
 }
 
-const emptyForm: BookForm = { title: '', authorName: '', description: '', isbn: '', publisher: '', publicationYear: null, languageId: null, genreId: null, price: null, isFeatured: false, isNew: false, isPopular: false, collectionIds: [] }
+const emptyForm: BookForm = { title: '', authorName: '', description: '', isbn: '', publisher: '', publicationYear: null, languageId: null, genreId: null, price: null, isFeatured: false, isNew: false, isPopular: false, collectionIds: [], pageCount: null, libraryEligible: true }
 
 function toForm(b: AdminBook): BookForm {
   return {
     title: b.title, authorName: b.authorName ?? '', description: b.description ?? '', isbn: b.isbn ?? '', publisher: b.publisher ?? '',
     publicationYear: b.publicationYear ?? null, languageId: b.languageId ?? null, genreId: b.genreId ?? null, price: b.price ?? null,
-    isFeatured: b.isFeatured, isNew: b.isNew, isPopular: b.isPopular, collectionIds: b.collectionIds,
+    isFeatured: b.isFeatured, isNew: b.isNew, isPopular: b.isPopular, collectionIds: b.collectionIds, pageCount: b.pageCount ?? null, libraryEligible: b.libraryEligible,
   }
 }
 
@@ -80,6 +84,7 @@ export function AdminBookEditorPage() {
   const { me } = useAuth()
   const canManage = can(me, 'books.manage')
   const canPublish = can(me, 'books.publish')
+  const canPrice = can(me, 'books.pricing')
 
   const book = useAsync(() => (isNew ? Promise.resolve(null) : adminApi.book(id!)), [id])
   const languages = useAsync(() => adminApi.languages(), [])
@@ -146,10 +151,7 @@ export function AdminBookEditorPage() {
   if (!isNew && book.loading && !book.data) return <SkeletonRows rows={8} />
   if (book.error) return <ErrorState error={book.error} onRetry={book.reload} />
 
-  const missing = current ? [
-    !current.authorName && 'author', !current.description && 'description', !current.languageId && 'language', !current.genreId && 'genre',
-    !current.coverUrl && 'cover', !current.hasFile && 'book file',
-  ].filter(Boolean) as string[] : []
+  const missing = current?.publishBlockers ?? []
 
   return (
     <div>
@@ -158,13 +160,14 @@ export function AdminBookEditorPage() {
           <div className="flex items-center gap-2">
             <Badge value={current.status} />
             {canPublish && current.status !== 'published' && <Button size="sm" onClick={() => setStatusChange('published')} disabled={missing.length > 0} title={missing.length ? `Missing: ${missing.join(', ')}` : undefined}>Publish</Button>}
-            {canPublish && current.status === 'published' && <Button size="sm" variant="secondary" onClick={() => setStatusChange('archived')}>Archive</Button>}
-            {canPublish && current.status === 'archived' && <Button size="sm" variant="ghost" onClick={() => setStatusChange('draft')}>Move to draft</Button>}
+            {canPublish && current.status === 'published' && <Button size="sm" variant="secondary" onClick={() => setStatusChange('unpublished')}>Unpublish</Button>}
+            {canPublish && current.status !== 'archived' && current.status !== 'draft' && <Button size="sm" variant="ghost" onClick={() => setStatusChange('archived')}>Archive</Button>}
+            {canPublish && (current.status === 'archived' || current.status === 'unpublished') && <Button size="sm" variant="ghost" onClick={() => setStatusChange('draft')}>Move to draft</Button>}
           </div>
         )} />
 
       {current && missing.length > 0 && current.status !== 'published' && (
-        <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Before publishing, add: {missing.join(', ')}.</div>
+        <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Before publishing: {missing.join('; ')}.</div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -187,13 +190,15 @@ export function AdminBookEditorPage() {
                 )}</Field>
                 <Field label="ISBN">{(fid) => <Input id={fid} maxLength={20} value={form.isbn ?? ''} onChange={(e) => set('isbn', e.target.value)} />}</Field>
                 <Field label="Publication year">{(fid) => <Input id={fid} type="number" min={1000} max={2100} value={form.publicationYear ?? ''} onChange={(e) => set('publicationYear', e.target.value ? Number(e.target.value) : null)} />}</Field>
-                <Field label="Price (ZAR)" hint="Leave empty if the book is only available through library subscriptions.">{(fid) => <Input id={fid} type="number" min={0} step="0.01" value={form.price ?? ''} onChange={(e) => set('price', e.target.value ? Number(e.target.value) : null)} />}</Field>
+                <Field label="Price (ZAR)" hint={canPrice ? 'Leave empty if it is not sold individually.' : 'Only staff with the pricing permission can set prices.'}>{(fid) => <Input id={fid} type="number" min={0} step="0.01" disabled={!canPrice} value={form.price ?? ''} onChange={(e) => set('price', e.target.value ? Number(e.target.value) : null)} />}</Field>
+                <Field label="Pages">{(fid) => <Input id={fid} type="number" min={1} max={20000} value={form.pageCount ?? ''} onChange={(e) => set('pageCount', e.target.value ? Number(e.target.value) : null)} />}</Field>
               </div>
               <Field label="Description">{(fid) => <Textarea id={fid} rows={6} maxLength={5000} value={form.description ?? ''} onChange={(e) => set('description', e.target.value)} />}</Field>
               <div className="flex flex-wrap gap-5">
                 <Checkbox label="Featured" checked={form.isFeatured} onChange={(v) => set('isFeatured', v)} />
                 <Checkbox label="New" checked={form.isNew} onChange={(v) => set('isNew', v)} />
                 <Checkbox label="Popular" checked={form.isPopular} onChange={(v) => set('isPopular', v)} />
+                <Checkbox label="Included in library subscriptions" checked={form.libraryEligible} onChange={(v) => set('libraryEligible', v)} />
               </div>
               {(collections.data?.length ?? 0) > 0 && (
                 <div>
@@ -224,12 +229,12 @@ export function AdminBookEditorPage() {
             ) : <p className="text-xs text-charcoal-400 mt-3 text-center">Save the draft first to upload a cover.</p>}
           </Card>
           <Card title="Book file">
-            <p className="text-sm text-charcoal-600">{current?.hasFile ? 'A PDF is stored in private storage. Readers receive short-lived links only after the access check.' : 'No file uploaded yet.'}</p>
+            <p className="text-sm text-charcoal-600">{current?.hasFile ? `A ${(current.fileFormat ?? 'book').toUpperCase()} file${current.fileSizeBytes ? ` (${(current.fileSizeBytes / 1048576).toFixed(1)} MB)` : ''} is in private storage. Readers only get short-lived links after the access check.` : 'No file uploaded yet.'}</p>
             {current ? (
               canManage && <>
-                <input ref={fileInput} type="file" accept="application/pdf" className="hidden" onChange={(e) => upload('file', e.target.files?.[0])} />
-                <Button variant="secondary" size="sm" className="w-full mt-4" loading={uploading === 'file'} onClick={() => fileInput.current?.click()}><FileUp size={15} /> {current.hasFile ? 'Replace PDF' : 'Upload PDF'}</Button>
-                <p className="text-xs text-charcoal-400 mt-2 text-center">PDF · up to 100 MB</p>
+                <input ref={fileInput} type="file" accept="application/pdf,application/epub+zip,.epub" className="hidden" onChange={(e) => upload('file', e.target.files?.[0])} />
+                <Button variant="secondary" size="sm" className="w-full mt-4" loading={uploading === 'file'} onClick={() => fileInput.current?.click()}><FileUp size={15} /> {current.hasFile ? 'Replace file' : 'Upload PDF or EPUB'}</Button>
+                <p className="text-xs text-charcoal-400 mt-2 text-center">PDF or EPUB · up to 100 MB</p>
               </>
             ) : <p className="text-xs text-charcoal-400 mt-3">Save the draft first to upload the file.</p>}
             {current?.hasFile && <Link to={`/read/${current.id}`} className="block text-center text-sm text-brown-rich mt-3">Preview as staff</Link>}
@@ -239,19 +244,19 @@ export function AdminBookEditorPage() {
       </div>
 
       <ConfirmDialog open={!!statusChange} onClose={() => setStatusChange(null)}
-        title={statusChange === 'published' ? 'Publish this book?' : statusChange === 'archived' ? 'Archive this book?' : 'Move back to draft?'}
-        confirmLabel={statusChange === 'published' ? 'Publish' : statusChange === 'archived' ? 'Archive' : 'Move to draft'}
-        danger={statusChange === 'archived'}
+        title={statusChange === 'published' ? 'Publish this book?' : statusChange === 'archived' ? 'Archive this book?' : statusChange === 'unpublished' ? 'Unpublish this book?' : 'Move back to draft?'}
+        confirmLabel={statusChange === 'published' ? 'Publish' : statusChange === 'archived' ? 'Archive' : statusChange === 'unpublished' ? 'Unpublish' : 'Move to draft'}
+        danger={statusChange === 'archived' || statusChange === 'unpublished'}
         message={statusChange === 'published'
           ? 'It becomes visible in the catalogue. Buyers and library members can read it.'
-          : statusChange === 'archived'
+          : statusChange === 'archived' || statusChange === 'unpublished'
             ? 'It is removed from the catalogue and nobody can open it — including people who bought it — until it is published again.'
             : 'It stays hidden from readers until published.'}
         onConfirm={async () => {
           try {
             const updated = await adminApi.setBookStatus(current!.id, statusChange!)
             setCurrent(updated)
-            toast.success(`Book ${statusChange === 'published' ? 'published' : statusChange === 'archived' ? 'archived' : 'moved to draft'}.`)
+            toast.success(`Book ${statusChange === 'published' ? 'published' : statusChange === 'archived' ? 'archived' : statusChange === 'unpublished' ? 'unpublished' : 'moved to draft'}.`)
           } catch (e) { throw toApiError(e) }
         }} />
     </div>

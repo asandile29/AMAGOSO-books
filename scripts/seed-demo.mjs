@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * Adds the Amagoso demo catalogue to a Supabase project. ADDITIVE ONLY:
- *   - never updates or deletes existing rows; books whose title already exists are skipped
+ *   - never deletes rows; books whose title already exists are skipped, except that a demo book
+ *     (publisher "Amagoso Books (demo)") that has no file yet gets its PDF attached
  *   - missing genres are inserted; languages are matched, never created
- *   - book PDFs go to the PRIVATE "book-files" bucket; covers are served by the web app (/demo-covers)
+ *   - book PDFs go to the PRIVATE book-files bucket (BOOK_FILES_BUCKET, default "amagoso-books"); covers are served by the web app (/demo-covers)
  *
  * Requires the migration supabase/migrations/20261220000100_commerce_access.sql to be applied.
  *
@@ -22,6 +23,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const dryRun = process.argv.includes('--dry-run')
 const url = (process.env.SUPABASE_URL || '').replace(/\/$/, '')
 const key = process.env.SUPABASE_SECRET_KEY || ''
+const bucket = process.env.BOOK_FILES_BUCKET || 'amagoso-books'
 const price = process.env.DEMO_BOOK_PRICE ? Number(process.env.DEMO_BOOK_PRICE) : null
 
 if (price !== null && (!Number.isFinite(price) || price <= 0)) fail('DEMO_BOOK_PRICE must be a positive number.')
@@ -108,9 +110,24 @@ for (const g of wantedGenres) {
 
 let added = 0
 let skipped = 0
+let attached = 0
 for (const b of books) {
-  const existing = await rest('GET', `books?select=id&title=eq.${encodeURIComponent(b.title)}&limit=1`)
-  if (existing.length) { skipped++; console.log(`= exists, skipped: ${b.title}`); continue }
+  const existing = await rest('GET', `books?select=id,book_file_path,publisher&title=eq.${encodeURIComponent(b.title)}&limit=1`)
+  if (existing.length) {
+    const e = existing[0]
+    // Demo rows inserted without a file (e.g. before a secret key was available): attach the PDF only.
+    if (e.publisher === 'Amagoso Books (demo)' && !e.book_file_path) {
+      const p = `books/${e.id}/${randomUUID()}.pdf`
+      if (dryRun) { console.log(`[dry-run] would attach PDF: ${b.title}`); attached++; continue }
+      const bytes = await readFile(path.join(root, 'supabase/demo-content', b.file))
+      await upload(bucket, p, bytes, 'application/pdf')
+      await rest('PATCH', `books?id=eq.${e.id}&book_file_path=eq.`, { book_file_path: p, file_format: 'pdf', file_size_bytes: bytes.length }, { Prefer: 'return=minimal' })
+      attached++
+      console.log(`+ attached PDF: ${b.title}`)
+      continue
+    }
+    skipped++; console.log(`= exists, skipped: ${b.title}`); continue
+  }
 
   const language = findLanguage(b.language)
   const genre = genres.find((x) => norm(x.name) === norm(genreName(b.genre)))
@@ -136,15 +153,16 @@ for (const b of books) {
     is_popular: false,
     price,
     currency: 'ZAR',
+    file_format: 'pdf',
     published_at: publishable ? new Date().toISOString() : null,
   }
 
   if (dryRun) { console.log(`[dry-run] would add (${row.status}): ${b.title}`); added++; continue }
 
-  await upload('book-files', filePath, await readFile(path.join(root, 'supabase/demo-content', b.file)), 'application/pdf')
+  await upload(bucket, filePath, await readFile(path.join(root, 'supabase/demo-content', b.file)), 'application/pdf')
   await rest('POST', 'books', row, { Prefer: 'return=minimal' })
   added++
   console.log(`+ added (${row.status}): ${b.title}`)
 }
 
-console.log(`\nDone. ${dryRun ? 'Would add' : 'Added'} ${added}, skipped ${skipped} existing.`)
+console.log(`\nDone. ${dryRun ? 'Would add' : 'Added'} ${added}, attached ${attached} PDFs, skipped ${skipped} existing.`)

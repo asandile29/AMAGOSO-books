@@ -22,7 +22,7 @@ The migration only adds things. It drops nothing and changes no existing column.
 2. Paste the contents of `supabase/migrations/20261220000100_commerce_access.sql` and run it.
 3. Check the results:
    - **Table Editor** shows `book_entitlements`, `library_invitations`, `notifications`, `staff_permissions` and `platform_settings`.
-   - **Storage** shows `book-files` (private) and `book-covers` (public).
+   - **Storage** shows `amagoso-books` (private) and `book-covers` (public).
 
 > Do **not** run `supabase/migrations/0001_schema.sql`, `supabase/seed.sql` or `supabase/setup.sql` if they are on your machine. They are left over from an earlier attempt, target a schema that does not match the live database, and are not tracked in git.
 
@@ -122,6 +122,16 @@ Build-time variables. They are public, so put no secrets here:
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Publishable key |
 | `VITE_API_BASE_URL` | Public API origin, e.g. `https://api.books.amagoso.co.za`. Leave empty if the host proxies `/api` to the API. |
 
+### 3.1a Local development against a different API port
+
+`vite.config.ts` proxies `/api` to `http://localhost:5000` by default. Set `API_PROXY_TARGET` to point it elsewhere, for example:
+
+```bash
+API_PROXY_TARGET=http://localhost:5080 npx vite --port 5174
+```
+
+The web app reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. `NEXT_PUBLIC_*` names are not read. Only `VITE_*` variables reach the browser, and anything with that prefix is public. Keep `DATABASE_URL` and secret keys out of `frontend/.env*` entirely: the frontend never needs them, and a mistaken `VITE_` rename would ship them to every visitor.
+
 ### 3.2 Build
 
 ```bash
@@ -164,3 +174,12 @@ Configure the static host to serve `index.html` for unknown paths, because the S
 
 - **Web app and API:** redeploy the previous build. There is no schema coupling beyond the additive migration.
 - **Migration:** it only adds objects. Leaving them in place is harmless to older builds, so rolling back does not require removing them. If you must remove them, do it deliberately after a backup. No down-migration is provided, so that data in `book_entitlements` and `payments` cannot be dropped by accident.
+
+## Two-step verification (authenticator app) for staff roles
+
+Every role except readers (super admin, Amagoso staff, library operations admin, librarian) must sign in with an authenticator app (TOTP).
+
+- **API:** every staff policy and every plain `[Authorize]` endpoint requires the Supabase JWT claim `aal: "aal2"` for these roles. A session without it gets `403` with code `MFA_REQUIRED`. `GET /api/me` is exempt so the app can learn the role.
+- **App:** after the password step, these users go to `/verify`. The first time, they scan a QR code to set up the app; after that, they enter the 6-digit code.
+- **Supabase:** TOTP MFA must stay enabled under Authentication → Multi-Factor.
+- **Lost phone:** a super administrator (or the database owner) removes the user's factor in Supabase (Authentication → Users → the user → MFA factors, or `auth.mfa_factors`). The user then sets up a new app at their next sign-in.

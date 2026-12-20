@@ -34,6 +34,11 @@ public class AppDbContext : DbContext
     public DbSet<StaffPermission> StaffPermissions => Set<StaffPermission>();
     public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<Refund> Refunds => Set<Refund>();
+    public DbSet<LibraryApplication> LibraryApplications => Set<LibraryApplication>();
+    public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -49,6 +54,9 @@ public class AppDbContext : DbContext
             b.HasPostgresEnum<PaymentStatus>("public", "payment_status");
             b.HasPostgresEnum<PlanType>("public", "plan_type");
             b.HasPostgresEnum<BillingInterval>("public", "billing_interval");
+            b.HasPostgresEnum<InvoiceStatus>("public", "invoice_status");
+            b.HasPostgresEnum<SupportStatus>("public", "support_status");
+            b.HasPostgresEnum<SupportPriority>("public", "support_priority");
         }
 
         b.Entity<AppUser>(e =>
@@ -70,6 +78,7 @@ public class AppDbContext : DbContext
         {
             e.ToTable("books", "public");
             e.Property(x => x.Price).HasPrecision(10, 2);
+            e.Ignore(x => x.HasFile);
             e.HasOne(x => x.Language).WithMany().HasForeignKey(x => x.LanguageId);
             e.HasOne(x => x.Genre).WithMany().HasForeignKey(x => x.GenreId);
         });
@@ -100,6 +109,8 @@ public class AppDbContext : DbContext
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId);
             e.HasOne(x => x.Library).WithMany().HasForeignKey(x => x.LibraryId);
             e.HasOne(x => x.Book).WithMany().HasForeignKey(x => x.BookId);
+            e.HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId);
+            e.HasOne<Subscription>().WithMany().HasForeignKey(x => x.SubscriptionId);
         });
         b.Entity<BookEntitlement>(e =>
         {
@@ -138,9 +149,35 @@ public class AppDbContext : DbContext
         b.Entity<AuditLog>(e =>
         {
             e.ToTable("audit_logs", "public");
-            // ip_address's column type is unconfirmed (text vs inet), so it is not written by the API.
+            // ip_address is inet; the API does not write it (proxied client IPs are not trustworthy here).
             e.Ignore(x => x.IpAddress);
         });
+        b.Entity<Invoice>(e =>
+        {
+            e.ToTable("invoices", "public");
+            e.Property(x => x.Amount).HasPrecision(10, 2);
+            e.HasIndex(x => x.InvoiceNumber).IsUnique();
+            e.HasOne(x => x.Library).WithMany().HasForeignKey(x => x.LibraryId);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId);
+            e.HasOne<Payment>().WithMany().HasForeignKey(x => x.PaymentId);
+            e.HasOne<Subscription>().WithMany().HasForeignKey(x => x.SubscriptionId);
+        });
+        b.Entity<Refund>(e =>
+        {
+            e.ToTable("refunds", "public");
+            e.Property(x => x.Amount).HasPrecision(10, 2);
+            e.HasOne(x => x.Payment).WithMany().HasForeignKey(x => x.PaymentId);
+        });
+        b.Entity<LibraryApplication>().ToTable("library_applications", "public");
+        b.Entity<SupportTicket>(e =>
+        {
+            e.ToTable("support_tickets", "public");
+            e.HasIndex(x => x.TicketNumber).IsUnique();
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId);
+            e.HasOne(x => x.Library).WithMany().HasForeignKey(x => x.LibraryId);
+            e.HasMany(x => x.Messages).WithOne(x => x.Ticket).HasForeignKey(x => x.TicketId);
+        });
+        b.Entity<SupportMessage>().ToTable("support_messages", "public");
 
         ApplySnakeCaseColumnNames(b);
     }
@@ -169,6 +206,8 @@ public class AppDbContext : DbContext
                 SetIfDefault(entry, "UpdatedAt", now);
                 SetIfDefault(entry, "GrantedAt", now);
                 SetIfDefault(entry, "StartedAt", now);
+                SetIfDefault(entry, "JoinedAt", now);
+                SetIfDefault(entry, "LastSentAt", now);
             }
             else if (entry.State == EntityState.Modified && entry.Metadata.FindProperty("UpdatedAt") is not null)
             {

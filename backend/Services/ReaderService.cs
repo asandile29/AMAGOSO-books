@@ -21,6 +21,9 @@ public interface IReaderService
     Task<BookmarkDto> AddBookmarkAsync(Guid userId, Guid bookId, CreateBookmarkRequest request, CancellationToken ct = default);
     Task DeleteBookmarkAsync(Guid userId, Guid bookmarkId, CancellationToken ct = default);
     Task<IReadOnlyList<HistoryDto>> HistoryAsync(Guid userId, CancellationToken ct = default);
+    Task<IReadOnlyList<ReceiptDto>> ReceiptsAsync(Guid userId, CancellationToken ct = default);
+    Task<ReceiptDto> ReceiptAsync(Guid userId, Guid paymentId, CancellationToken ct = default);
+    Task<IReadOnlyList<BookSummaryDto>> RecommendationsAsync(Guid userId, int take, CancellationToken ct = default);
 }
 
 public class ReaderService(
@@ -41,7 +44,7 @@ public class ReaderService(
                 .Select(l => new
                 {
                     l.Name,
-                    EndsOn = l.Subscriptions.Where(s => s.Status == SubscriptionStatus.Active && (s.EndDate == null || s.EndDate >= today))
+                    EndsOn = l.Subscriptions.Where(s => (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trial) && (s.EndDate == null || s.EndDate >= today))
                         .OrderByDescending(s => s.EndDate).Select(s => s.EndDate).FirstOrDefault(),
                 })
                 .FirstAsync(ct);
@@ -74,11 +77,12 @@ public class ReaderService(
         var hasLibrary = await access.ActiveLibraryAccessAsync(userId, ct) is not null;
         var progress = await db.ReadingProgress.AsNoTracking().Where(p => p.UserId == userId).ToListAsync(ct);
 
-        var bookIds = owned.Select(o => o.BookId).ToHashSet();
+        var ownedIds = owned.Select(o => o.BookId).ToList();
+        var bookIds = ownedIds.ToHashSet();
         if (hasLibrary) bookIds.UnionWith(progress.Select(p => p.BookId));
 
         var books = await db.Books.AsNoTracking()
-            .Where(b => bookIds.Contains(b.Id) && b.Status == BookStatus.Published)
+            .Where(b => bookIds.Contains(b.Id) && b.Status == BookStatus.Published && (b.LibraryEligible || ownedIds.Contains(b.Id)))
             .Select(CatalogueService.ToSummary)
             .ToListAsync(ct);
 
@@ -114,7 +118,7 @@ public class ReaderService(
             };
         }
 
-        var book = await db.Books.AsNoTracking().Where(b => b.Id == bookId).Select(b => new { b.Title, b.BookFilePath }).FirstAsync(ct);
+        var book = await db.Books.AsNoTracking().Where(b => b.Id == bookId).Select(b => new { b.Title, b.BookFilePath, b.FileFormat }).FirstAsync(ct);
         if (string.IsNullOrWhiteSpace(book.BookFilePath)) throw new NotFoundException("This book's file has not been uploaded yet.");
 
         var url = await storage.CreateSignedUrlAsync(book.BookFilePath, ct);
@@ -123,7 +127,8 @@ public class ReaderService(
         db.ReadingHistory.Add(new ReadingHistory { UserId = userId, BookId = bookId, StartedAt = clock.GetUtcNow().UtcDateTime });
         await db.SaveChangesAsync(ct);
 
-        return new ReadSessionDto(bookId, book.Title, url, expires, decision.Reason.ToApi() ?? "none", await GetProgressAsync(userId, bookId, ct));
+        var format = book.FileFormat ?? (book.BookFilePath.EndsWith(".epub", StringComparison.OrdinalIgnoreCase) ? "epub" : "pdf");
+        return new ReadSessionDto(bookId, book.Title, url, expires, decision.Reason.ToApi() ?? "none", await GetProgressAsync(userId, bookId, ct), format);
     }
 
     public async Task<ProgressDto?> GetProgressAsync(Guid userId, Guid bookId, CancellationToken ct = default) =>
@@ -203,6 +208,67 @@ public class ReaderService(
             .OrderByDescending(h => h.StartedAt).Take(100)
             .Select(h => new HistoryDto(h.Id, h.BookId, h.Book.Title, h.Book.CoverUrl, h.StartedAt, h.EndedAt, h.DurationSeconds, h.Completed))
             .ToListAsync(ct);
+
+    /// <summary>Receipts for the caller's own successful (or refunded) payments only.</summary>
+    public async Task<IReadOnlyList<ReceiptDto>> ReceiptsAsync(Guid userId, CancellationToken ct = default)
+    {
+        var ids = await db.Payments.AsNoTracking()
+            .Where(p => p.UserId == userId && (p.Status == PaymentStatus.Successful || p.Status == PaymentStatus.Refunded))
+            .OrderByDescending(p => p.PaidAt).Select(p => p.Id).Take(200).ToListAsync(ct);
+        return await LoadReceiptsAsync(ids, ct);
+    }
+
+    public async Task<ReceiptDto> ReceiptAsync(Guid userId, Guid paymentId, CancellationToken ct = default)
+    {
+        var owns = await db.Payments.AsNoTracking().AnyAsync(p => p.Id == paymentId && p.UserId == userId
+            && (p.Status == PaymentStatus.Successful || p.Status == PaymentStatus.Refunded), ct);
+        if (!owns) throw new NotFoundException("Receipt not found.");
+        return (await LoadReceiptsAsync([paymentId], ct))[0];
+    }
+
+    private async Task<List<ReceiptDto>> LoadReceiptsAsync(IReadOnlyList<Guid> ids, CancellationToken ct)
+    {
+        var rows = await db.Payments.AsNoTracking().Where(p => ids.Contains(p.Id))
+            .Select(p => new
+            {
+                p.Id, p.Reference, p.Purpose, p.Amount, p.Currency, p.Status, p.Provider, p.PaidAt, p.CreatedAt,
+                Book = p.Book != null ? p.Book.Title : null,
+                Library = p.Library != null ? p.Library.Name : null,
+                Plan = db.Plans.Where(x => x.Id == p.PlanId).Select(x => x.Name).FirstOrDefault(),
+                Invoice = db.Invoices.Where(i => i.PaymentId == p.Id).Select(i => i.InvoiceNumber).FirstOrDefault(),
+                Payer = p.User != null ? new { p.User.FirstName, p.User.LastName, p.User.Email } : null,
+            }).ToListAsync(ct);
+        return ids.Select(id => rows.First(r => r.Id == id)).Select(r => new ReceiptDto(r.Id, r.Reference ?? "", r.Invoice,
+            r.Purpose == PaymentPurposes.BookPurchase ? $"Book: {r.Book}" : $"Library subscription: {r.Plan}",
+            r.Amount, r.Currency, r.Status.ToString().ToLowerInvariant(), r.Provider, r.PaidAt, r.CreatedAt,
+            r.Payer is null ? "" : $"{string.Join(' ', new[] { r.Payer.FirstName, r.Payer.LastName }.Where(s => !string.IsNullOrWhiteSpace(s)))} <{r.Payer.Email}>".Trim(),
+            r.Library)).ToList();
+    }
+
+    /// <summary>Published titles in the genres and languages the reader reads most, excluding ones they already have; falls back to featured.</summary>
+    public async Task<IReadOnlyList<BookSummaryDto>> RecommendationsAsync(Guid userId, int take, CancellationToken ct = default)
+    {
+        take = Math.Clamp(take, 1, 24);
+        var read = await db.ReadingProgress.AsNoTracking().Where(p => p.UserId == userId).Select(p => p.BookId).ToListAsync(ct);
+        var owned = await db.BookEntitlements.AsNoTracking().Where(e => e.UserId == userId && e.Status == EntitlementStatuses.Active).Select(e => e.BookId).ToListAsync(ct);
+        var seen = read.Concat(owned).ToHashSet();
+        var genres = await db.Books.AsNoTracking().Where(b => seen.Contains(b.Id) && b.GenreId != null)
+            .GroupBy(b => b.GenreId).OrderByDescending(g => g.Count()).Select(g => g.Key).Take(3).ToListAsync(ct);
+        var languages = await db.Books.AsNoTracking().Where(b => seen.Contains(b.Id) && b.LanguageId != null)
+            .GroupBy(b => b.LanguageId).OrderByDescending(g => g.Count()).Select(g => g.Key).Take(2).ToListAsync(ct);
+        var pool = db.Books.AsNoTracking().Where(b => b.Status == BookStatus.Published && !seen.Contains(b.Id));
+        var picks = genres.Count + languages.Count == 0 ? [] : await pool
+            .Where(b => genres.Contains(b.GenreId) || languages.Contains(b.LanguageId))
+            .OrderByDescending(b => genres.Contains(b.GenreId) && languages.Contains(b.LanguageId)).ThenByDescending(b => b.PublishedAt)
+            .Take(take).Select(CatalogueService.ToSummary).ToListAsync(ct);
+        if (picks.Count < take)
+        {
+            var have = picks.Select(p => p.Id).ToList();
+            picks.AddRange(await pool.Where(b => !have.Contains(b.Id)).OrderByDescending(b => b.IsFeatured).ThenByDescending(b => b.PublishedAt)
+                .Take(take - picks.Count).Select(CatalogueService.ToSummary).ToListAsync(ct));
+        }
+        return picks;
+    }
 
     private async Task RequireAccessAsync(Guid userId, Guid bookId, CancellationToken ct)
     {

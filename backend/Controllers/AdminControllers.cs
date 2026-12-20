@@ -13,7 +13,7 @@ namespace AmagosoDL.Api.Controllers;
 [Route("api/admin")]
 [Authorize(Policy = Policies.Staff)]
 [Produces("application/json")]
-public class AdminContentController(IAdminContentService content) : ControllerBase
+public class AdminContentController(IAdminContentService content, IAppUserContext current) : ControllerBase
 {
     [HttpGet("books")]
     [Authorize(Policy = "perm:" + Permissions.BooksManage)]
@@ -27,14 +27,19 @@ public class AdminContentController(IAdminContentService content) : ControllerBa
     [HttpPost("books")]
     [Authorize(Policy = "perm:" + Permissions.BooksManage)]
     public async Task<ApiResponse<AdminBookDto>> CreateBook(UpsertBookRequest request, CancellationToken ct)
-        => ApiResponse<AdminBookDto>.Ok(await content.CreateBookAsync(request, ct), "Draft saved.");
+        => ApiResponse<AdminBookDto>.Ok(await content.CreateBookAsync(request, await current.HasPermissionAsync(Permissions.BooksPricing, ct), ct), "Draft saved.");
 
     [HttpPut("books/{id:guid}")]
     [Authorize(Policy = "perm:" + Permissions.BooksManage)]
     public async Task<ApiResponse<AdminBookDto>> UpdateBook(Guid id, UpsertBookRequest request, CancellationToken ct)
-        => ApiResponse<AdminBookDto>.Ok(await content.UpdateBookAsync(id, request, ct), "Book saved.");
+        => ApiResponse<AdminBookDto>.Ok(await content.UpdateBookAsync(id, request, await current.HasPermissionAsync(Permissions.BooksPricing, ct), ct), "Book saved.");
 
-    /// <summary>Publish, unpublish (back to draft) or archive.</summary>
+    [HttpPut("books/{id:guid}/featured")]
+    [Authorize(Policy = "perm:" + Permissions.CatalogueManage)]
+    public async Task<ApiResponse<AdminBookDto>> SetFeatured(Guid id, SetFeaturedRequest request, CancellationToken ct)
+        => ApiResponse<AdminBookDto>.Ok(await content.SetFeaturedAsync(id, request.IsFeatured, ct), request.IsFeatured ? "Book featured." : "Book removed from featured.");
+
+    /// <summary>Publish, unpublish, return to draft, or archive.</summary>
     [HttpPut("books/{id:guid}/status")]
     [Authorize(Policy = "perm:" + Permissions.BooksPublish)]
     public async Task<ApiResponse<AdminBookDto>> SetStatus(Guid id, SetBookStatusRequest request, CancellationToken ct)
@@ -90,10 +95,9 @@ public class AdminContentController(IAdminContentService content) : ControllerBa
     public async Task<ApiResponse<CollectionDto>> UpdateCollection(Guid id, UpsertCollectionRequest request, CancellationToken ct) => ApiResponse<CollectionDto>.Ok(await content.UpsertCollectionAsync(id, request, ct), "Collection saved.");
 }
 
-/// <summary>Platform operations for Amagoso staff.</summary>
+/// <summary>Users, payments, reports and audit for Amagoso employees with the matching permission.</summary>
 [ApiController]
 [Route("api/admin")]
-[Authorize(Policy = Policies.Staff)]
 [Produces("application/json")]
 public class AdminPlatformController(IAdminPlatformService platform, IAppUserContext current) : ControllerBase
 {
@@ -115,36 +119,6 @@ public class AdminPlatformController(IAdminPlatformService platform, IAppUserCon
         return new ApiResponse<object>(true, "Account updated.", null);
     }
 
-    [HttpGet("libraries")]
-    [Authorize(Policy = "perm:" + Permissions.LibrariesManage)]
-    public async Task<ApiResponse<PagedResult<AdminLibraryDto>>> Libraries([FromQuery] string? search, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default)
-        => ApiResponse<PagedResult<AdminLibraryDto>>.Ok(await platform.LibrariesAsync(search, status, page, pageSize, ct));
-
-    [HttpPost("libraries")]
-    [Authorize(Policy = "perm:" + Permissions.LibrariesManage)]
-    public async Task<ApiResponse<AdminLibraryDto>> CreateLibrary(CreateLibraryRequest request, CancellationToken ct)
-        => ApiResponse<AdminLibraryDto>.Ok(await platform.CreateLibraryAsync(current.UserId, request, ct), "Library created.");
-
-    [HttpPut("libraries/{id:guid}")]
-    [Authorize(Policy = "perm:" + Permissions.LibrariesManage)]
-    public async Task<ApiResponse<AdminLibraryDto>> UpdateLibrary(Guid id, UpdateLibraryRequest request, CancellationToken ct)
-        => ApiResponse<AdminLibraryDto>.Ok(await platform.UpdateLibraryAsync(id, request, ct), "Library saved.");
-
-    [HttpPut("libraries/{id:guid}/status")]
-    [Authorize(Policy = "perm:" + Permissions.LibrariesManage)]
-    public async Task<ApiResponse<AdminLibraryDto>> SetLibraryStatus(Guid id, SetLibraryStatusRequest request, CancellationToken ct)
-        => ApiResponse<AdminLibraryDto>.Ok(await platform.SetLibraryStatusAsync(id, request.Status, ct), "Library status updated.");
-
-    [HttpPost("libraries/{id:guid}/subscription")]
-    [Authorize(Policy = "perm:" + Permissions.LibrariesManage)]
-    public async Task<ApiResponse<AdminLibraryDto>> GrantSubscription(Guid id, GrantSubscriptionRequest request, CancellationToken ct)
-        => ApiResponse<AdminLibraryDto>.Ok(await platform.GrantSubscriptionAsync(id, request, ct), "Subscription recorded.");
-
-    [HttpPost("libraries/{id:guid}/admin")]
-    [Authorize(Policy = "perm:" + Permissions.LibrariesManage)]
-    public async Task<ApiResponse<MemberDto>> AssignAdmin(Guid id, InviteMemberRequest request, CancellationToken ct)
-        => ApiResponse<MemberDto>.Ok(await platform.AssignLibraryAdminAsync(id, request, ct), "Library administrator assigned.");
-
     [HttpGet("transactions")]
     [Authorize(Policy = "perm:" + Permissions.TransactionsView)]
     public async Task<ApiResponse<PagedResult<TransactionDto>>> Transactions([FromQuery] TransactionQuery query, CancellationToken ct)
@@ -155,7 +129,7 @@ public class AdminPlatformController(IAdminPlatformService platform, IAppUserCon
     public async Task<ApiResponse<PlatformReportDto>> Reports(CancellationToken ct) => ApiResponse<PlatformReportDto>.Ok(await platform.ReportAsync(ct));
 
     [HttpGet("audit")]
-    [Authorize(Policy = "perm:" + Permissions.ReportsView)]
+    [Authorize(Policy = "perm:" + Permissions.AuditView)]
     public async Task<ApiResponse<PagedResult<AuditLogDto>>> Audit([FromQuery] string? action, [FromQuery] Guid? userId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default)
         => ApiResponse<PagedResult<AuditLogDto>>.Ok(await platform.AuditAsync(action, userId, page, pageSize, ct));
 }
@@ -169,7 +143,7 @@ public class SuperAdminController(ISuperAdminService service, IAppUserContext cu
 {
     [HttpPost("staff")]
     public async Task<ApiResponse<AdminUserDto>> CreateStaff(CreateStaffRequest request, CancellationToken ct)
-        => ApiResponse<AdminUserDto>.Ok(await service.CreateStaffAsync(current.UserId, request, ct), "Staff account created. An invitation email has been sent.");
+        => ApiResponse<AdminUserDto>.Ok(await service.CreateStaffAsync(current.UserId, request, ct), "Employee account ready. They will see their new dashboard at next sign-in.");
 
     [HttpPut("users/{id:guid}/role")]
     public async Task<ApiResponse<object>> SetRole(Guid id, SetRoleRequest request, CancellationToken ct)
@@ -186,7 +160,8 @@ public class SuperAdminController(ISuperAdminService service, IAppUserContext cu
     }
 
     [HttpGet("permissions")]
-    public ApiResponse<IReadOnlyList<string>> AllPermissions() => ApiResponse<IReadOnlyList<string>>.Ok(Permissions.All);
+    public ApiResponse<PermissionCatalogueDto> AllPermissions() =>
+        ApiResponse<PermissionCatalogueDto>.Ok(new PermissionCatalogueDto(Permissions.Content, Permissions.Operations, Permissions.Shared));
 
     [HttpGet("plans")]
     public async Task<ApiResponse<IReadOnlyList<PlanDto>>> Plans(CancellationToken ct) => ApiResponse<IReadOnlyList<PlanDto>>.Ok(await service.PlansAsync(ct));

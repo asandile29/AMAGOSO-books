@@ -17,9 +17,12 @@ public interface ILibraryAdminService
     Task<LibraryProfileDto> GetProfileAsync(Guid libraryId, CancellationToken ct = default);
     Task<LibraryProfileDto> UpdateProfileAsync(Guid libraryId, UpdateLibraryRequest request, CancellationToken ct = default);
     Task<PagedResult<MemberDto>> MembersAsync(Guid libraryId, string? search, string? status, int page, int pageSize, CancellationToken ct = default);
-    Task<MemberDto> InviteAsync(Guid libraryId, Guid invitedBy, InviteMemberRequest request, CancellationToken ct = default);
+    Task<InvitationDto> InviteAsync(Guid libraryId, Guid invitedBy, InviteMemberRequest request, CancellationToken ct = default);
     Task<IReadOnlyList<InvitationDto>> InvitationsAsync(Guid libraryId, CancellationToken ct = default);
+    Task<InvitationDto> ResendInvitationAsync(Guid libraryId, Guid invitationId, CancellationToken ct = default);
     Task RevokeInvitationAsync(Guid libraryId, Guid invitationId, CancellationToken ct = default);
+    Task<MemberDetailDto> MemberAsync(Guid libraryId, Guid membershipId, CancellationToken ct = default);
+    Task<MemberDetailDto> UpdateMemberAsync(Guid libraryId, Guid membershipId, UpdateMemberRequest request, CancellationToken ct = default);
     Task SetMemberStatusAsync(Guid libraryId, Guid actorId, Guid membershipId, string status, CancellationToken ct = default);
     Task RemoveMemberAsync(Guid libraryId, Guid actorId, Guid membershipId, CancellationToken ct = default);
     Task<LibrarySubscriptionOverviewDto> SubscriptionAsync(Guid libraryId, CancellationToken ct = default);
@@ -27,7 +30,7 @@ public interface ILibraryAdminService
     Task<LibraryReportDto> ReportAsync(Guid libraryId, CancellationToken ct = default);
 }
 
-public class LibraryAdminService(AppDbContext db, ISupabaseAuthAdmin authAdmin, IAuditService audit, INotificationService notifications, TimeProvider clock)
+public class LibraryAdminService(AppDbContext db, IInvitationService invitations, IAuditService audit, TimeProvider clock)
     : ILibraryAdminService
 {
     public async Task<LibraryOverviewDto> OverviewAsync(Guid libraryId, CancellationToken ct = default)
@@ -87,66 +90,46 @@ public class LibraryAdminService(AppDbContext db, ISupabaseAuthAdmin authAdmin, 
         return new PagedResult<MemberDto>(items, total, page, pageSize);
     }
 
-    public async Task<MemberDto> InviteAsync(Guid libraryId, Guid invitedBy, InviteMemberRequest r, CancellationToken ct = default)
+    /// <summary>
+    /// Invites an Amagoso account (existing or future) to join. The membership is created only when the
+    /// person accepts, so nobody is added to a library without consent and no account is created here.
+    /// </summary>
+    public async Task<InvitationDto> InviteAsync(Guid libraryId, Guid invitedBy, InviteMemberRequest r, CancellationToken ct = default)
     {
-        var email = r.Email.Trim().ToLowerInvariant();
         var library = await db.Libraries.AsNoTracking().FirstAsync(l => l.Id == libraryId, ct);
         if (library.Status != LibraryStatus.Active) throw new ValidationException("Your library must be active before inviting members.");
+        return await invitations.InviteAsync(libraryId, r.Email, InvitationService.MemberRoleName, invitedBy, ct);
+    }
 
-        var sub = await CurrentSubscriptionAsync(libraryId, ct) ?? throw new ValidationException("Your library needs an active subscription before inviting members.");
-        var activeMembers = await db.LibraryMembers.CountAsync(m => m.LibraryId == libraryId && m.Status == UserStatus.Active, ct);
-        if (sub.MaxUsers is { } max && activeMembers >= max)
-            throw new ValidationException($"Your plan allows {max} active members. Deactivate a member or upgrade your plan.");
+    public Task<InvitationDto> ResendInvitationAsync(Guid libraryId, Guid invitationId, CancellationToken ct = default) =>
+        invitations.ResendAsync(libraryId, invitationId, ct);
 
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email, ct);
-        var isNewAccount = user is null;
-        if (user is null)
-        {
-            var authId = await authAdmin.InviteUserAsync(email, new Dictionary<string, string?>
-            {
-                ["first_name"] = r.FirstName?.Trim(),
-                ["last_name"] = r.LastName?.Trim(),
-            }, ct);
-            // A database trigger may already have created the profile; otherwise create a reader profile.
-            user = await db.Users.FirstOrDefaultAsync(u => u.Id == authId, ct);
-            if (user is null)
-            {
-                user = new AppUser { Id = authId, Email = email, FirstName = r.FirstName?.Trim(), LastName = r.LastName?.Trim(), Role = UserRole.IndividualUser, Status = UserStatus.Active };
-                db.Users.Add(user);
-            }
-        }
-        else if (user.Role.IsStaff())
-        {
-            throw new ValidationException("Amagoso staff accounts cannot be added as library members.");
-        }
+    public async Task<MemberDetailDto> MemberAsync(Guid libraryId, Guid membershipId, CancellationToken ct = default)
+    {
+        var m = await db.LibraryMembers.AsNoTracking().Where(x => x.Id == membershipId && x.LibraryId == libraryId)
+            .Select(x => new { x.Id, x.UserId, x.User.FirstName, x.User.LastName, x.User.Email, x.User.Phone, x.Role, x.Status, x.CreatedAt, x.MemberNumber })
+            .FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Member not found.");
+        // Reading stats are limited to activity since the person joined this library.
+        var sessions = db.ReadingHistory.AsNoTracking().Where(h => h.UserId == m.UserId && h.StartedAt >= m.CreatedAt);
+        var count = await sessions.CountAsync(ct);
+        var seconds = await sessions.SumAsync(h => (long?)h.DurationSeconds, ct) ?? 0;
+        var books = await sessions.Select(h => h.BookId).Distinct().CountAsync(ct);
+        var last = await sessions.MaxAsync(h => (DateTime?)h.StartedAt, ct);
+        var dto = new MemberDto(m.Id, m.UserId, Name(m.FirstName, m.LastName, m.Email), m.Email, m.Role.ToString(), m.Status.ToString().ToLowerInvariant(), m.CreatedAt, last);
+        return new MemberDetailDto(dto, m.Phone, m.MemberNumber, count, (int)(seconds / 60), books, last);
+    }
 
-        var membership = await db.LibraryMembers.FirstOrDefaultAsync(m => m.LibraryId == libraryId && m.UserId == user.Id, ct);
-        if (membership is { Status: UserStatus.Active }) throw new ConflictException("This person is already an active member.");
-        if (membership is null)
-        {
-            membership = new LibraryMember { LibraryId = libraryId, UserId = user.Id, Role = MemberRole.LibraryUser, Status = UserStatus.Active };
-            db.LibraryMembers.Add(membership);
-        }
-        else
-        {
-            membership.Status = UserStatus.Active;
-        }
-
-        foreach (var old in await db.LibraryInvitations.Where(i => i.LibraryId == libraryId && i.Email == email && i.Status == "pending").ToListAsync(ct))
-            old.Status = "revoked";
-        db.LibraryInvitations.Add(new LibraryInvitation
-        {
-            LibraryId = libraryId, Email = email, InvitedBy = invitedBy,
-            Status = isNewAccount ? "pending" : "accepted",
-            AcceptedAt = isNewAccount ? null : clock.GetUtcNow().UtcDateTime,
-            ExpiresAt = clock.GetUtcNow().UtcDateTime.AddDays(14),
-        });
-
+    public async Task<MemberDetailDto> UpdateMemberAsync(Guid libraryId, Guid membershipId, UpdateMemberRequest r, CancellationToken ct = default)
+    {
+        // Librarians may only edit library-owned data (the member number); personal profile data belongs to the member.
+        var m = await db.LibraryMembers.FirstOrDefaultAsync(x => x.Id == membershipId && x.LibraryId == libraryId, ct) ?? throw new NotFoundException("Member not found.");
+        var number = string.IsNullOrWhiteSpace(r.MemberNumber) ? null : r.MemberNumber.Trim();
+        if (number is not null && await db.LibraryMembers.AnyAsync(x => x.LibraryId == libraryId && x.MemberNumber == number && x.Id != membershipId, ct))
+            throw new ConflictException("Another member already has this member number.");
+        m.MemberNumber = number;
         await db.SaveChangesAsync(ct);
-        await audit.LogAsync("library.member_invited", "library_member", membership.Id.ToString(), email, libraryId, ct);
-        if (!isNewAccount) await notifications.NotifyAsync(user.Id, $"You now have access through {library.Name}", "You can read every book in the Amagoso catalogue.", "/browse", ct);
-
-        return new MemberDto(membership.Id, user.Id, user.FullName, user.Email, membership.Role.ToString(), "active", membership.CreatedAt, null);
+        await audit.LogAsync("library.member_updated", "library_member", membershipId.ToString(), $"member number {number ?? "(cleared)"}", libraryId, ct);
+        return await MemberAsync(libraryId, membershipId, ct);
     }
 
     public async Task<IReadOnlyList<InvitationDto>> InvitationsAsync(Guid libraryId, CancellationToken ct = default)
@@ -154,7 +137,7 @@ public class LibraryAdminService(AppDbContext db, ISupabaseAuthAdmin authAdmin, 
         var now = clock.GetUtcNow().UtcDateTime;
         return await db.LibraryInvitations.AsNoTracking().Where(i => i.LibraryId == libraryId)
             .OrderByDescending(i => i.CreatedAt).Take(200)
-            .Select(i => new InvitationDto(i.Id, i.Email, i.Status == "pending" && i.ExpiresAt < now ? "expired" : i.Status, i.ExpiresAt, i.CreatedAt))
+            .Select(i => new InvitationDto(i.Id, i.Email, i.Role, i.Status == "pending" && i.ExpiresAt < now ? "expired" : i.Status, i.ExpiresAt, i.CreatedAt, i.SendCount, i.LastSentAt))
             .ToListAsync(ct);
     }
 
@@ -163,10 +146,8 @@ public class LibraryAdminService(AppDbContext db, ISupabaseAuthAdmin authAdmin, 
         var inv = await db.LibraryInvitations.FirstOrDefaultAsync(i => i.Id == invitationId && i.LibraryId == libraryId, ct)
             ?? throw new NotFoundException("Invitation not found.");
         if (inv.Status != "pending") throw new ValidationException("Only pending invitations can be revoked.");
+        if (inv.Role == InvitationService.AdminRoleName) throw new ForbiddenException("Administrator invitations are managed by Amagoso.");
         inv.Status = "revoked";
-        // A revoked invitation also suspends the membership created with it, if the person never signed in.
-        var membership = await db.LibraryMembers.FirstOrDefaultAsync(m => m.LibraryId == libraryId && m.User.Email.ToLower() == inv.Email, ct);
-        if (membership is not null) membership.Status = UserStatus.Inactive;
         await db.SaveChangesAsync(ct);
         await audit.LogAsync("library.invitation_revoked", "library_invitation", invitationId.ToString(), inv.Email, libraryId, ct);
     }
@@ -178,12 +159,7 @@ public class LibraryAdminService(AppDbContext db, ISupabaseAuthAdmin authAdmin, 
         if (m.UserId == actorId) throw new ValidationException("You cannot change your own membership.");
         if (m.Role == MemberRole.LibraryAdmin) throw new ForbiddenException("Library administrators are managed by Amagoso staff.");
 
-        if (target == UserStatus.Active && m.Status != UserStatus.Active)
-        {
-            var sub = await CurrentSubscriptionAsync(libraryId, ct);
-            var active = await db.LibraryMembers.CountAsync(x => x.LibraryId == libraryId && x.Status == UserStatus.Active, ct);
-            if (sub?.MaxUsers is { } max && active >= max) throw new ValidationException($"Your plan allows {max} active members.");
-        }
+        if (target == UserStatus.Active && m.Status != UserStatus.Active) await invitations.EnsureSeatAvailableAsync(libraryId, ct);
         m.Status = target;
         await db.SaveChangesAsync(ct);
         await audit.LogAsync($"library.member_{status}", "library_member", membershipId.ToString(), null, libraryId, ct);
@@ -210,7 +186,7 @@ public class LibraryAdminService(AppDbContext db, ISupabaseAuthAdmin authAdmin, 
             .ToListAsync(ct);
         var plans = (await db.Plans.AsNoTracking().Where(p => p.IsActive && p.Type == PlanType.Library).OrderBy(p => p.Price).ToListAsync(ct))
             .Select(CatalogueService.ToPlanDto).ToList();
-        return new LibrarySubscriptionOverviewDto(current, members, current?.MaxUsers, payments, plans);
+        return new LibrarySubscriptionOverviewDto(current, members, current?.MaxUsers, payments, plans, await InvoicesForAsync(libraryId, ct));
     }
 
     public async Task<PagedResult<ActivityDto>> ActivityAsync(Guid libraryId, int page, int pageSize, CancellationToken ct = default)
@@ -242,9 +218,12 @@ public class LibraryAdminService(AppDbContext db, ISupabaseAuthAdmin authAdmin, 
         var count = await sessions.CountAsync(ct);
         var seconds = await sessions.SumAsync(h => (long?)h.DurationSeconds, ct) ?? 0;
         var readers = await sessions.Select(h => h.UserId).Distinct().CountAsync(ct);
-        var top = await sessions.GroupBy(h => new { h.BookId, h.Book.Title })
-            .Select(g => new TopBookDto(g.Key.BookId, g.Key.Title, g.Count()))
+        var topCounts = await sessions.GroupBy(h => h.BookId)
+            .Select(g => new { BookId = g.Key, Sessions = g.Count() })
             .OrderByDescending(t => t.Sessions).Take(5).ToListAsync(ct);
+        var topIds = topCounts.Select(t => t.BookId).ToList();
+        var titles = await db.Books.AsNoTracking().Where(b => topIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.Title, ct);
+        var top = topCounts.Select(t => new TopBookDto(t.BookId, titles.GetValueOrDefault(t.BookId, ""), t.Sessions)).ToList();
         return new LibraryReportDto(active, total, count, (int)(seconds / 60), readers, top);
     }
 
@@ -252,11 +231,19 @@ public class LibraryAdminService(AppDbContext db, ISupabaseAuthAdmin authAdmin, 
     {
         var today = clock.GetUtcNow().UtcDateTime.Date;
         return await db.Subscriptions.AsNoTracking()
-            .Where(s => s.LibraryId == libraryId && s.Status == SubscriptionStatus.Active && (s.EndDate == null || s.EndDate >= today))
+            .Where(s => s.LibraryId == libraryId && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trial) && (s.EndDate == null || s.EndDate >= today))
             .OrderByDescending(s => s.EndDate)
             .Select(s => new SubscriptionDto(s.Id, s.Plan.Name, s.Status.ToString().ToLower(), s.StartDate, s.EndDate, s.Plan.MaxUsers,
                 s.Plan.Price, s.Plan.Currency, s.Plan.BillingInterval.ToString().ToLower()))
             .FirstOrDefaultAsync(ct);
+    }
+
+    private async Task<IReadOnlyList<InvoiceDto>> InvoicesForAsync(Guid libraryId, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var rows = await db.Invoices.AsNoTracking().Where(i => i.LibraryId == libraryId).OrderByDescending(i => i.CreatedAt).Take(50)
+            .Select(i => new { i, Plan = db.Plans.Where(p => p.Id == i.PlanId).Select(p => p.Name).FirstOrDefault() }).ToListAsync(ct);
+        return rows.Select(x => BillingService.ToDto(x.i, null, null, x.Plan, now)).ToList();
     }
 
     public static LibraryProfileDto ToProfile(Library l) =>

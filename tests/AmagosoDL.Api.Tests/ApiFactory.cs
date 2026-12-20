@@ -25,7 +25,7 @@ namespace AmagosoDL.Api.Tests;
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
     public const string Issuer = "https://test-project.supabase.local/auth/v1";
-    private static readonly SymmetricSecurityKey Key = new(Encoding.UTF8.GetBytes("amagoso-tests-signing-key-0123456789-abcdef"));
+    public static readonly SymmetricSecurityKey SigningKey = new(Encoding.UTF8.GetBytes("amagoso-tests-signing-key-0123456789-abcdef"));
     private readonly string _dbName = $"api-{Guid.NewGuid():N}";
 
     public FakeStorage Storage { get; } = new();
@@ -39,6 +39,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:DefaultConnection", "Host=127.0.0.1;Port=1;Database=unused;Username=unused;Password=unused");
         builder.UseSetting("SupabaseAuth:Issuer", Issuer);
         builder.UseSetting("Payments:Provider", "Dev");
+        builder.UseSetting("Billing:MaintenanceEnabled", "false");
         builder.UseSetting("Payments:FrontendBaseUrl", "http://localhost:5173");
 
         builder.ConfigureLogging(l => l.AddProvider(Logs));
@@ -58,10 +59,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, o =>
             {
                 var oidc = new OpenIdConnectConfiguration { Issuer = Issuer };
-                oidc.SigningKeys.Add(Key);
+                oidc.SigningKeys.Add(SigningKey);
                 o.Configuration = oidc;
                 o.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(oidc);
-                o.TokenValidationParameters.IssuerSigningKey = Key;
+                o.TokenValidationParameters.IssuerSigningKey = SigningKey;
             });
         });
     }
@@ -87,6 +88,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             ["sub"] = userId.ToString(),
             ["email"] = email ?? $"{userId:N}@example.test",
             ["role"] = "authenticated",
+            // Supabase sets aal2 after an authenticator-app check; tests default to that and
+            // override with ["aal"] = "aal1" to exercise the second-factor rule.
+            ["aal"] = "aal2",
         };
         if (extra is not null) foreach (var kv in extra) claims[kv.Key] = kv.Value;
 
@@ -96,7 +100,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             Audience = "authenticated",
             Claims = claims,
             Expires = DateTime.UtcNow.AddMinutes(10),
-            SigningCredentials = new SigningCredentials(key ?? Key, SecurityAlgorithms.HmacSha256),
+            SigningCredentials = new SigningCredentials(key ?? SigningKey, SecurityAlgorithms.HmacSha256),
         });
     }
 

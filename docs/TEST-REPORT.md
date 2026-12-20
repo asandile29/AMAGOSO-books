@@ -6,12 +6,20 @@ Date: 2026-12-20 · Branch: `feature/production-completion`
 
 | Check | Command | Result |
 |---|---|---|
-| Backend build | `dotnet build backend/AmagosoDL.Api.csproj` | **Pass**: 0 warnings, 0 errors |
-| Backend tests | `dotnet test AmagosoBooks.sln` | **Pass**: 99 passed, 0 failed |
-| Frontend type-check and build | `cd frontend && npm run build` | **Pass** |
-| Frontend unit tests | `cd frontend && npm test` | **Pass**: 16 passed, 0 failed |
+| Backend build | `dotnet build backend` | **Pass**: 0 errors |
+| Backend tests | `dotnet test tests/AmagosoDL.Api.Tests` | **Pass**: 128 passed, 0 failed (includes 21 five-role tests in `PlatformRolesTests`) |
+| Frontend type-check | `cd frontend && npx tsc --noEmit` | **Pass** |
+| Frontend unit tests | `cd frontend && npm test` | **Pass**: 19 passed, 0 failed |
+| Frontend production build | `cd frontend && npm run build` | **Pass** |
 | Demo seed (local validation) | `node scripts/seed-demo.mjs --dry-run` | **Pass**: 20 books validated |
-| Live anonymous-access probe | PostgREST with the publishable key, row counts only | Only `plans`, `languages` and `genres` return rows. Every other table returns 0 rows: either RLS-protected or empty (can't tell which without DB access). |
+| Live smoke test (new API on :5080 behind Vite on :5174) | `curl` through the Vite proxy | `/api/health` 200; `/api/catalogue/books` 200 with 20 books (8 featured); `site-info`, `plans`, `genres`, `languages` 200; `/api/me` and `/api/operations/dashboard` 401 without a token; `POST /api/support/contact` with an empty body 400 `VALIDATION_FAILED` |
+| Rendered pages | Headless Edge screenshots of `/`, `/browse`, `/libraries`, `/login` | All render with the new branding and live catalogue; no Supabase config warning |
+
+Not exercised live: anything needing a signed-in user (no super admin exists yet), PayFast (no merchant credentials) and reading a demo book (its PDF is not uploaded yet, see below).
+
+### Live demo catalogue
+
+The 20 demo titles were inserted directly into `public.books` (additive, skipping existing titles; publisher `Amagoso Books (demo)`, no price, so library-only). Their PDFs could not be uploaded because Storage uploads need the Supabase secret key. Opening one shows "This book's file has not been uploaded yet". Once the secret key is available, `node scripts/seed-demo.mjs` attaches the PDFs to these rows (it now uploads to the `amagoso-books` bucket that the API and storage policies use).
 
 ### What the backend tests cover
 
