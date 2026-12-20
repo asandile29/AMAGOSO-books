@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+.next/
+bin/
+obj/
+backend/build-audit-temp/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local databases
+*.db
+*.db-journal
+
+# Environment and secrets — only *.example files are committed
+.env
+.env.*
+!.env.example
+appsettings.Development.json
+appsettings.*.local.json
+
+# Editor / OS / partial downloads
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db
+*.crdownload
+
+# Test output
+TestResults/
+coverage/
+playwright-report/
+test-results/

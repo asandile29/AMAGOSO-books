@@ -1,176 +1,88 @@
-# AMAGOSO HOLDINGS — Digital Library Platform
+# Amagoso Books
 
-> South Africa's premier digital library platform for indigenous African literature. Rooted in Knowledge. Growing Africa's Stories.
+A digital library for African literature in South Africa's languages. Readers buy individual books. Libraries subscribe so their members can read the whole published catalogue. Amagoso staff manage content, libraries and payments.
 
----
-
-## Tech Stack
+## Stack
 
 | Layer | Technology |
-|-------|-----------|
-| Frontend | React 18 + Vite + TypeScript |
-| Styling | TailwindCSS 3 (custom charcoal/gold theme) |
-| Animations | Framer Motion |
-| State | Zustand (persisted auth) |
-| Routing | React Router v6 |
-| Icons | Lucide React |
-| HTTP | Axios |
-| Backend | ASP.NET Core Web API (.NET 8) |
-| Database | In-memory (MongoDB-ready architecture) |
-| API Docs | Swagger / OpenAPI |
+|---|---|
+| Web app | React 18, Vite, TypeScript, Tailwind CSS, Zustand, React Router, Axios, Framer Motion, pdf.js |
+| API | ASP.NET Core 8, EF Core 8 (Npgsql) |
+| Data, auth, files | Supabase: Postgres, Auth, Storage (private `amagoso-books`, public `book-covers`) |
+| Payments | PayFast, behind a gateway abstraction, with server-side ITN verification |
 
----
-
-## Project Structure
+## How it fits together
 
 ```
-amagoso/
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── common/       # Navbar, Footer, Skeletons
-│   │   │   ├── home/         # HeroSection, FeaturedBooks, Stats, etc.
-│   │   │   ├── books/        # BookCard
-│   │   │   └── dashboard/    # DashboardSidebar, StatCard
-│   │   ├── pages/            # All 13 pages
-│   │   ├── store/            # Zustand: authStore, booksStore
-│   │   ├── services/         # Axios API service layer
-│   │   ├── data/             # Seed data (20 books, authors, libraries)
-│   │   └── types/            # TypeScript interfaces
-│   ├── tailwind.config.js
-│   ├── vite.config.ts
-│   └── package.json
-│
-└── backend/
-    ├── Controllers/           # BooksController, AuthController, etc.
-    ├── Services/              # Business logic layer
-    ├── Repositories/          # Repository pattern (in-memory + interfaces)
-    ├── Models/                # C# domain models
-    ├── DTOs/                  # Request/Response DTOs
-    ├── Data/                  # Seed data
-    └── Program.cs             # DI, CORS, Swagger setup
+Browser (SPA) ──sign-in only──▶ Supabase Auth (publishable key)
+     │
+     └── Bearer access token ──▶ .NET API ──▶ Supabase Postgres (RLS stays on)
+                                   │      └─▶ Supabase Storage (secret key, signed URLs)
+                                   └─ PayFast ITN ◀── PayFast
 ```
 
----
+- **One identity source.** Supabase Auth issues the tokens. The API verifies them against the project's JWKS and reads the user's role from `public.users`. The API never trusts roles sent by the client.
+- **One access rule.** `backend/Services/BookAccessService.cs` decides who may read a book: an active account and a published book, plus either a verified purchase or an active membership of a subscribed, active library. Staff can preview.
+- **Protected files.** Book PDFs live in a private bucket. Readers get a link that expires after five minutes, and only after the access check.
+- **Payments.** Access is granted only after the gateway notification is verified (signature, merchant, source IP, amount, server validation). Completion is idempotent.
 
-## Quick Start
+## Roles
 
-### Frontend
+| Role | Can |
+|---|---|
+| Reader (`INDIVIDUAL_USER`) | Browse, buy and read books; progress, bookmarks, history |
+| Library member | Read the whole published catalogue while their library's subscription is active |
+| Library admin (`LIBRARY_ADMIN`) | Manage their own library's members, invitations, subscription and reports |
+| Amagoso staff (`AMAGOSO_STAFF`) | Content, catalogue, libraries, users, transactions and reports, each gated by a permission |
+| Super admin (`SUPER_ADMIN`) | Everything, plus staff, roles, permissions, plans and pricing, settings and system health |
+
+## Repository layout
+
+```
+backend/                 ASP.NET Core API (Controllers, Services, Auth, Integrations, Domain, Data)
+tests/AmagosoDL.Api.Tests  xUnit tests: access rules, payments, PayFast, HTTP security
+frontend/                React + Vite SPA (src/pages, src/components, src/lib, src/store)
+supabase/migrations/     Additive SQL migrations for the live project
+supabase/demo-content/   Demo catalogue (metadata + placeholder PDFs, uploaded privately by the seed)
+scripts/seed-demo.mjs    Additive demo-data seed (needs the secret key)
+docs/                    AUDIT.md, DEPLOYMENT.md, TEST-REPORT.md
+AmagosoBooks.sln         Solution (API + tests)
+```
+
+## Run locally
+
+Prerequisites: .NET 8 SDK and Node 20 or later.
 
 ```bash
-cd frontend
-npm install
-npm run dev
-# → http://localhost:5173
-```
-
-### Backend
-
-```bash
+# API: secrets via user-secrets, never in files (see backend/.env.example for every name)
 cd backend
-dotnet restore
-dotnet run
-# → http://localhost:5000
-# → Swagger: http://localhost:5000/swagger
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<Supabase session pooler connection string>"
+dotnet user-secrets set "Supabase:SecretKey" "<Supabase secret key>"
+dotnet user-secrets set "Payments:Provider" "Dev"     # test checkout page; Development only
+dotnet run                                             # http://localhost:5000  (Swagger: /swagger)
+
+# Web app
+cd frontend
+cp .env.example .env.local    # set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY
+npm install
+npm run dev                   # http://localhost:5173  (/api is proxied to :5000)
 ```
 
----
+Before first use, apply `supabase/migrations/20261220000100_commerce_access.sql`. To create the first super admin, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#4-first-time-setup).
 
-## Pages
+## Tests
 
-| Route | Page | Access |
-|-------|------|--------|
-| `/` | Home | Public |
-| `/browse` | Browse Books | Public |
-| `/books/:id` | Book Details | Public |
-| `/languages` | Language Collections | Public |
-| `/libraries` | Partner Libraries | Public |
-| `/authors` | Author Submissions | Public |
-| `/about` | About AMAGOSO | Public |
-| `/contact` | Contact | Public |
-| `/login` | Login | Public |
-| `/register` | Register | Public |
-| `/dashboard/reader` | Reader Dashboard | Auth |
-| `/dashboard/librarian` | Librarian Dashboard | Librarian/Admin |
-| `/dashboard/admin` | Admin Dashboard | Admin only |
-
----
-
-## Demo Accounts
-
-| Role | Email | Password |
-|------|-------|----------|
-| Admin | andisomagoso@gmail.com | demo1234 |
-| Librarian | nomsa.khoza@durban.gov.za | demo1234 |
-| Reader | sipho.ndlovu@student.ukzn.ac.za | demo1234 |
-
----
-
-## API Endpoints
-
-```
-GET    /api/books                    # Paginated book list (+ filters)
-GET    /api/books/featured           # Featured books
-GET    /api/books/{id}               # Single book
-GET    /api/books/search?q=...       # Search
-POST   /api/auth/login               # Login
-POST   /api/auth/register            # Register
-POST   /api/auth/logout              # Logout
-GET    /api/libraries                # All partner libraries
-GET    /api/authors                  # All authors
-POST   /api/authors/submit           # Manuscript submission
-GET    /api/users/me                 # Current user profile
+```bash
+dotnet test AmagosoBooks.sln          # API: 99 tests
+cd frontend && npm test               # web: 16 tests
+cd frontend && npm run build          # type-check + production build
 ```
 
----
+Results and the per-role status are in [docs/TEST-REPORT.md](docs/TEST-REPORT.md).
 
-## Design System
+## Security rules
 
-```css
-/* Primary Colors */
---charcoal: #1a1a1a   /* Primary background */
---gold:     #d4af37   /* Accent / CTA */
---white:    #ffffff
-
-/* Typography */
-Font Display: Playfair Display (headings)
-Font Body:    Source Serif 4 (body text)
-Font Sans:    DM Sans (UI elements)
-```
-
----
-
-## Supported Languages
-
-All 11 official South African languages:
-
-`isiZulu` · `isiXhosa` · `Afrikaans` · `English` · `Sepedi` · `Sesotho` · `Setswana` · `siSwati` · `Tshivenda` · `Xitsonga` · `isiNdebele`
-
----
-
-## Future Roadmap
-
-- [ ] MongoDB integration (swap `InMemory*` repositories)
-- [ ] JWT authentication (replace mock tokens)
-- [ ] File uploads (Cloudinary or AWS S3)
-- [ ] EPUB/PDF reader integration
-- [ ] AI-powered book recommendations
-- [ ] Audiobook support
-- [ ] OCR for archive digitization
-- [ ] Payment gateway (subscription billing)
-- [ ] Mobile app (React Native)
-
----
-
-## Contact
-
-**AMAGOSO HOLDINGS (PTY) LTD**  
-Digital Library Division  
-Durban, KwaZulu-Natal, South Africa
-
-📧 andisomagoso@gmail.com  
-📞 069 982 7386
-
----
-
-© 2026 AMAGOSO HOLDINGS. All rights reserved.
+- The Supabase **secret** key, the database connection string and PayFast credentials are server-side only. Store them in host environment variables or `dotnet user-secrets`, never in git or in `VITE_*` variables.
+- Public registration always creates a reader. Administrative roles are granted only by a super admin, or by staff for library administrators.
+- Every role and library check runs on the server. The web app's route guards only shape the interface.
+- Migrations are additive. The API never calls `EnsureCreated` or `Migrate`, and never disables RLS.

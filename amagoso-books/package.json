@@ -1,0 +1,17 @@
+{
+  "name": "amagoso-books",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Amagoso Books - digital library for South African Indigenous literature (full-stack: Express + SQLite API, React client)",
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "dev": "concurrently -n api,web -c yellow,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w client",
+    "start": "npm run start -w server",
+    "seed": "npm run seed -w server",
+    "test": "npm test -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
