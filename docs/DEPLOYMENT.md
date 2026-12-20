@@ -183,3 +183,26 @@ Every role except readers (super admin, Amagoso staff, library operations admin,
 - **App:** after the password step, these users go to `/verify`. The first time, they scan a QR code to set up the app; after that, they enter the 6-digit code.
 - **Supabase:** TOTP MFA must stay enabled under Authentication → Multi-Factor.
 - **Lost phone:** a super administrator (or the database owner) removes the user's factor in Supabase (Authentication → Users → the user → MFA factors, or `auth.mfa_factors`). The user then sets up a new app at their next sign-in.
+
+## One-command deployment (Vercel + Render + Supabase)
+
+`scripts/deploy/deploy.mjs` configures everything through the providers' APIs:
+
+1. **Vercel:** Root Directory `frontend`, Vite, Node 22.x, and the `VITE_*` variables. Only public values go here.
+2. **Render:** creates or updates the free Docker web service `amagoso-api` from `backend/Dockerfile`. It sets the database connection, Supabase, CORS and payment settings, then deploys.
+3. **Vercel:** points `VITE_API_BASE_URL` at the Render URL and starts a production deployment.
+4. **Supabase (optional):** sets the Site URL and adds the live site to the allowed sign-in redirect URLs. Existing URLs are kept.
+
+Create the tokens once. Keep them in your terminal session only; never commit them.
+
+```powershell
+$env:VERCEL_TOKEN = "<from https://vercel.com/account/tokens>"
+$env:RENDER_API_KEY = "<from Render → Account settings → API keys>"
+$env:SUPABASE_ACCESS_TOKEN = "<optional, from https://supabase.com/dashboard/account/tokens>"
+node scripts/deploy/deploy.mjs --dry-run   # preview
+node scripts/deploy/deploy.mjs             # apply
+```
+
+The script reads the public Supabase values from `frontend/.env.local` and the database connection string from the API's .NET user-secrets. It sends secrets only to Render and never prints them.
+
+Optional variables are `SUPABASE_SECRET_KEY` and the `PAYFAST_*` values. Render needs its GitHub app to have access to the repository; it asks for this once when you connect GitHub to Render.

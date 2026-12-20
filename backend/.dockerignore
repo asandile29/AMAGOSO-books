@@ -1,0 +1,9 @@
+bin/
+obj/
+build-audit-temp/
+node_modules/
+package-lock.json
+skills-lock.json
+dotnet-install.ps1
+*.user
+**/appsettings.Development.json
